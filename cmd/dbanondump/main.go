@@ -54,6 +54,8 @@ run / check flags:
 
 check flags:
       --suggest         write columns.suggested.yaml: every flagged column with a commented-out suggestion
+      --write           with --suggest: add to columns.yaml the suggestions that anonymise and your
+                        suggest: rules; the rest stays commented out (keeps a columns.yaml.bak)
 
 run flags:
       --allow-empty     allow a columns.yaml with no rule (the dump then keeps the real data)
@@ -101,6 +103,7 @@ func run(args []string) int {
 		schemaOnly                                            string
 		parallel                                              int
 		strict, keep, noLog, verbose, suggestCols, allowEmpty bool
+		writeCols                                             bool
 	)
 	for _, n := range []string{"c", "config"} {
 		fs.StringVar(&cfgPath, n, "config.yaml", "config file")
@@ -121,6 +124,7 @@ func run(args []string) int {
 	}
 	if cmd == "check" {
 		fs.BoolVar(&suggestCols, "suggest", false, "write columns.suggested.yaml from the audit")
+		fs.BoolVar(&writeCols, "write", false, "with --suggest: add the suggestions to columns.yaml")
 	}
 	if cmd == "run" {
 		fs.BoolVar(&allowEmpty, "allow-empty", false, "allow a columns.yaml with no rule")
@@ -134,6 +138,11 @@ func run(args []string) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return pipeline.ExitUsage
+	}
+
+	if writeCols && !suggestCols {
+		logf("ERROR: --write needs --suggest")
 		return pipeline.ExitUsage
 	}
 
@@ -184,7 +193,7 @@ func run(args []string) int {
 	opts := pipeline.Options{
 		Tables: split(tables), Exclude: split(exclude), FromDump: fromDump, Output: output,
 		Parallel: parallel, Keep: keep, Strict: strict, CheckOnly: cmd == "check", Log: lg, Phase: rl.Phase,
-		Verbose: verbose, Suggest: suggestCols, AllowEmpty: allowEmpty, SchemaOnly: split(schemaOnly),
+		Verbose: verbose, Suggest: suggestCols, Write: writeCols, AllowEmpty: allowEmpty, SchemaOnly: split(schemaOnly),
 	}
 	code := 0
 	runErr := pipeline.Run(ctx, cfg, opts)

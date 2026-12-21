@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `suggest:` section in `config.yaml`: `keep_tables` (catalogue tables) and `rules` (`table.column` or
+  `*.column`), the project's own decisions for `check --suggest`. A rule applies even when the audit does not
+  flag the column; rules and globs that match nothing are reported.
+- `check --suggest --write`: adds to `columns.yaml` the rules and the suggestions that anonymise, lists the
+  ambiguous ones commented out in a final block, keeps existing entries and saves `columns.yaml.bak`. The result
+  goes through the pre-flight before anything is written.
+
+### Changed
+- The default MySQL image is `mysql:8.0.31`: 8.0.32's `mysqldump` runs `FLUSH TABLES WITH READ LOCK`, which
+  Amazon RDS denies.
+- The database driver's `unexpected EOF` messages are no longer printed, not even with `--verbose`.
+
 ## [0.3.0] - 2026-11-20
 
 ### Added

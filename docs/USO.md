@@ -326,6 +326,7 @@ El archivo es opcional: si tus patrones no llaman funciones propias, déjalo vac
 | Opción | Efecto |
 |---|---|
 | `--suggest` | Escribe `columns.suggested.yaml` con cada columna marcada y una sugerencia comentada. |
+| `--write` | Con `--suggest`: añade las sugerencias y tus reglas a `columns.yaml` (sección 11). |
 
 **Solo `run`**
 
@@ -456,6 +457,32 @@ Con muchas columnas marcadas, escribirlas a mano es tedioso. `check --suggest` g
 4. `dbanondump check -c config.yaml`: comprueba que los patrones corren en tu motor. Repite hasta que la lista
    de columnas sin patrón sea la que esperas (o vacía con `--strict`).
 5. `dbanondump run -c config.yaml`.
+
+### Reglas propias y `--write`
+
+`--write` pasa las sugerencias a `columns.yaml` sin editarlas a mano. Tus decisiones van en `config.yaml`:
+
+```yaml
+suggest:
+  keep_tables: [country, "cat_*"]            # catálogos: sus columnas marcadas quedan {KEEP}
+  rules:                                     # "tabla.columna" o "*.columna"
+    "*.roles": "{KEEP}"
+    "user.username": "user-{id}@example.test"
+```
+
+```bash
+dbanondump check --suggest --write -c ./config.yaml
+```
+
+- Precedencia: `tabla.columna`, luego `*.columna`, luego `keep_tables`, luego la sugerencia interna.
+- Una regla se aplica aunque la auditoría no marque la columna.
+- Se escriben **activas** las reglas, `keep_tables` y las sugerencias que anonimizan. Las ambiguas (las que
+  quedarían en `{KEEP}`) van comentadas en un bloque al final: decide cada una con una regla, o mueve la línea
+  arriba de la marca (con su tabla).
+- Lo que ya está en `columns.yaml` no se modifica. El archivo anterior queda en `columns.yaml.bak`. Las líneas en
+  blanco del archivo pueden cambiar al reescribirlo.
+- El resultado pasa el pre-vuelo antes de escribirse: si falla, no cambia nada.
+- Revisa los `{NULL}` sobre columnas JSON de configuración: anonimizan, pero pueden romper tu aplicación.
 
 ## 12. Un `columns.yaml` vacío y `--allow-empty`
 

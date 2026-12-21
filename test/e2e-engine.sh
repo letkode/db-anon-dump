@@ -149,6 +149,28 @@ mkdir -p "$WORK/sug2"; cp "$WORK/sug/config.yaml" "$WORK/sug2/config.yaml"
 grep -v '^##' "$SUG" | sed -E 's/^# //' > "$WORK/sug2/columns.yaml"
 expect_exit "the uncommented suggestions pass the pre-flight on this engine" 0 "$BIN" check -c "$WORK/sug2/config.yaml" --no-log
 expect_exit "the uncommented suggestions also RUN (every pattern repeats on the anonymised rows)" 0 "$BIN" run -c "$WORK/sug2/config.yaml" -o "$WORK/out-sug2.sql" --no-log
+say "[$ENGINE] suggest: rules and --write"
+cfg wr ""
+cat >> "$WORK/wr/config.yaml" <<'YAML'
+suggest:
+  keep_tables: ["country"]
+  rules:
+    "*.bio": "{NULL}"
+    "app_user.username": "dev-{id}"
+YAML
+expect_exit "--write without --suggest is a usage error" 2 "$BIN" check -c "$WORK/wr/config.yaml" --write --no-log
+expect_exit "check --suggest --write" 0 "$BIN" check -c "$WORK/wr/config.yaml" --suggest --write --no-log
+grep -q 'dev-{id}' "$WORK/wr/columns.yaml" && [[ -f "$WORK/wr/columns.yaml.bak" ]] \
+    && pass "columns.yaml got the rule and the previous file was kept" || fail "columns.yaml was not written"
+cp "$WORK/wr/columns.yaml" "$WORK/wr/first.yaml"
+expect_exit "a second --write" 0 "$BIN" check -c "$WORK/wr/config.yaml" --suggest --write --no-log
+cmp -s "$WORK/wr/first.yaml" "$WORK/wr/columns.yaml" && pass "...changes nothing" || fail "the second --write changed columns.yaml"
+expect_exit "run with the written columns.yaml" 0 "$BIN" run -c "$WORK/wr/config.yaml" -o "$WORK/out-wr.sql" --no-log
+grep -q 'dev-1' "$WORK/out-wr.sql" && ! grep -q 'maria.gonzalez@gmail.com' "$WORK/out-wr.sql" \
+    && pass "the dump is anonymised" || fail "the dump of --write kept real data"
+newdb_wr() { case "$ENGINE" in postgres) sql -d postgres -c "CREATE DATABASE restored_wr" ;; *) sql -e "CREATE DATABASE restored_wr" ;; esac; }
+newdb_wr && loadfile restored_wr "$WORK/out-wr.sql" >/dev/null && pass "the dump restores" || fail "the dump of --write does not restore"
+
 OUT="$WORK/out.sql"
 if [[ -f "$OUT" ]]; then
     grep -q 'user-1@example.test' "$OUT"          && pass "dump contains the synthetic e-mail"       || fail "no synthetic e-mail"

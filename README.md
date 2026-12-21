@@ -43,6 +43,7 @@ dbanondump init dump/                              # config.yaml, columns.yaml, 
 $EDITOR dump/.env                                  # DBANONDUMP_SOURCE_PASSWORD='...' (NUNCA en config.yaml)
 dbanondump validate    -c dump/config.yaml         # lint offline: sin Docker ni base de datos
 dbanondump check --suggest -c dump/config.yaml     # estructura real + auditoría + columns.suggested.yaml
+                                                   # con --write además completa columns.yaml
 dbanondump check       -c dump/config.yaml         # comprueba tus patrones contra la estructura real
 dbanondump run         -c dump/config.yaml         # extrae, anonimiza y escribe el dump
 ```

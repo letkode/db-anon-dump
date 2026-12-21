@@ -64,6 +64,7 @@ type Options struct {
 	SchemaOnly []string      // table specs dumped with structure only; added to tables.schema_only
 	Verbose    bool          // extra detail (tables, container, timings)
 	Suggest    bool          // check: write columns.suggested.yaml from the audit
+	Write      bool          // check --suggest: add the suggestions to columns.yaml
 	AllowEmpty bool          // run: allow a columns.yaml with no rule (the dump keeps the real data)
 	Heartbeat  time.Duration // how often a long step says it is alive (0 = 10s)
 }
@@ -327,15 +328,35 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		o.logf("note: %d column(s) look personal but have no pattern (run `check` to list them)", len(pl.Audit))
 	}
 	if o.Suggest && o.CheckOnly {
-		if len(pl.Audit) == 0 {
+		entries, unused := suggest.Resolve(d, cfg.Suggest, tables, schemaOnly, meta, cfg.Rules, pl.Audit)
+		for _, u := range unused {
+			o.logf("WARNING: suggest: %s matches nothing in the extracted tables (a typo?)", u)
+		}
+		if len(entries) == 0 {
 			o.logf("--suggest: every column that looks personal already has a pattern, nothing to suggest")
 		} else {
 			path := cfg.Path(suggest.FileName)
-			note := fmt.Sprintf("Engine: %s. Generated %s for %d column(s) without a pattern.", d.Name(), time.Now().Format("2006-01-02 15:04"), len(pl.Audit))
-			if err := suggest.Write(path, d, note, pl.Audit); err != nil {
+			note := fmt.Sprintf("Engine: %s. Generated %s for %d column(s) without a pattern.", d.Name(), time.Now().Format("2006-01-02 15:04"), len(entries))
+			if err := suggest.Write(path, d, note, entries); err != nil {
 				return fail(ExitUsage, "cannot write %s: %v", path, err)
 			}
-			o.logf("suggestions for %d column(s) written to %s (every line is commented out; review it, uncomment what you want and rename it to columns.yaml)", len(pl.Audit), path)
+			o.logf("suggestions for %d column(s) written to %s (every line is commented out)", len(entries), path)
+		}
+		if o.Write {
+			// the result must pass the same pre-flight as a hand-written file, or nothing is written
+			check := func(rules map[string]map[string]config.Rule) error {
+				next, errs := plan.Build(d, aud, tables, meta, rules)
+				if len(errs) == 0 {
+					errs = preflight(ctx, db, next)
+				}
+				if len(errs) > 0 {
+					return configErrors(errs)
+				}
+				return nil
+			}
+			if err := writeColumns(o, cfg.ColumnsPath, entries, check); err != nil {
+				return err
+			}
 		}
 	}
 	if o.CheckOnly {

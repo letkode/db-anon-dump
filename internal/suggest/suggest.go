@@ -59,8 +59,12 @@ func classify(name string) kind {
 	return kDecide
 }
 
-// Render builds the file for the engine d. cols must come ordered by table.
+// Render builds the file for the engine d with the built-in suggestions. cols must come ordered by table.
 func Render(d engine.Dialect, auditNote string, cols []plan.AuditCol) string {
+	return render(d, auditNote, Defaults(d, cols))
+}
+
+func render(d engine.Dialect, auditNote string, entries []Entry) string {
 	var sb strings.Builder
 	sb.WriteString(`## columns.suggested.yaml -- written by ` + "`dbanondump check --suggest`" + `.
 ## EVERY line below is commented out: nothing is anonymised until you decide.
@@ -75,20 +79,19 @@ func Render(d engine.Dialect, auditNote string, cols []plan.AuditCol) string {
 		sb.WriteString("## " + auditNote + "\n")
 	}
 	cur := ""
-	for _, c := range cols {
+	for _, c := range entries {
 		if c.Table != cur {
 			cur = c.Table
 			fmt.Fprintf(&sb, "\n# %s:\n", yamlKey(c.Table))
 		}
-		pat, note := suggestion(d, c)
-		fmt.Fprintf(&sb, "#   %s: %q   ## %s\n", yamlKey(c.Column), pat, note)
+		fmt.Fprintf(&sb, "#   %s: %q   ## %s\n", yamlKey(c.Column), c.Pattern, c.Note)
 	}
 	return sb.String()
 }
 
 // Write renders the suggestions and saves them to path (0644: it holds column names, not data).
-func Write(path string, d engine.Dialect, auditNote string, cols []plan.AuditCol) error {
-	return os.WriteFile(path, []byte(Render(d, auditNote, cols)), 0o644)
+func Write(path string, d engine.Dialect, auditNote string, entries []Entry) error {
+	return os.WriteFile(path, []byte(render(d, auditNote, entries)), 0o644)
 }
 
 var plainKey = regexp.MustCompile(`^[A-Za-z0-9_$]+$`)
