@@ -23,7 +23,7 @@ FAILURES=0
 
 case "$ENGINE" in
     mysql)
-        IMAGE="mysql:8.0.32"; INPORT=3306; DBUSER=root; SQLFILE="$ROOT/testdata/generic/mysql.sql"
+        IMAGE="mysql:8.0.31"; INPORT=3306; DBUSER=root; SQLFILE="$ROOT/testdata/generic/mysql.sql"
         ENVS=(-e MYSQL_ROOT_PASSWORD="$PW" -e MYSQL_DATABASE=fixtures)
         ARGS=(--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=OFF)
         NONDET='n{FLOOR(RAND() * 1000000000)}'

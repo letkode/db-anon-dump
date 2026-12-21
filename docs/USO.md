@@ -319,7 +319,7 @@ El archivo es opcional: si tus patrones no llaman funciones propias, déjalo vac
 | `--strict` | Sale con código 3 si una columna "personal" no tiene patrón. |
 | `--log-dir DIR` | Carpeta del log de esta ejecución. |
 | `--no-log` | No escribe log. |
-| `--verbose` | Más detalle (contenedor, tablas, tiempos) y los mensajes del driver de la base. |
+| `--verbose` | Más detalle (contenedor, tablas, tiempos). |
 
 **Solo `check`**
 
@@ -377,9 +377,8 @@ pantalla también queda en el [log](#13-logs-de-ejecución).
   tablas están en curso y desde hace cuánto.
 - **Importar un dump** (`--from-dump`) y **escribir el dump final** muestran los bytes procesados.
 
-**`--verbose`** agrega: el nombre del contenedor, la lista de tablas, cuánto tardó la base temporal en estar
-lista, y los mensajes internos del driver de MySQL (por ejemplo `unexpected EOF`, que aparecen mientras el
-contenedor arranca y **no son errores**). Sin `--verbose` esos mensajes se ocultan.
+**`--verbose`** agrega: el nombre del contenedor, la lista de tablas y cuánto tardó la base temporal en estar
+lista.
 
 ## 11. Decidir qué anonimizar: auditoría y `check --suggest`
 
@@ -568,7 +567,7 @@ El dump no incluye funciones ni triggers. Está anonimizado pero sigue siendo **
 
 | Motor | Imagen por defecto | Herramientas | Notas |
 |---|---|---|---|
-| `mysql` | `mysql:8.0.32` | `mysqldump`, `mysql` | |
+| `mysql` | `mysql:8.0.31` | `mysqldump`, `mysql` | |
 | `mariadb` | `mariadb:10.11` | `mariadb-dump`, `mariadb` | Las columnas JSON son `LONGTEXT` con un `CHECK`: si una es `NOT NULL`, escribe un patrón válido explícito, por ejemplo `"{'{}'}"`. |
 | `postgres` | `postgres:16` | `pg_dump`, `psql` | Esquema `public`. `pg_dump -t` no sigue dependencias: si una tabla extraída tiene una FK a una tabla **no** extraída, no se puede restaurar. Extrae también la referenciada. Los patrones usan SQL de PostgreSQL (`MOD(id, 25)`, `make_date`...). |
 
@@ -578,7 +577,6 @@ El dump no incluye funciones ni triggers. Está anonimizado pero sigue siendo **
 |---|---|
 | `validate`: `columns.yaml: ...` | Mira el mensaje: nombra el archivo y la columna con el problema. |
 | `check`/`run` tarda minutos en la fase **structure** | Es la copia del esquema desde el origen al contenedor. El latido muestra en qué tabla está. Prueba `temp.tmpfs: true` y revisa la latencia hacia el origen; con `--verbose` ves cuánto tarda cada paso. |
-| Líneas `[mysql] ... unexpected EOF` | Ruido del driver mientras el contenedor arranca; no son errores. Ya se ocultan; con `--verbose` se muestran. |
 | `the source password must be in the DBANONDUMP_SOURCE_PASSWORD environment variable` | Falta la clave: ponla en `.env` junto a `config.yaml` o expórtala. Revisa `source.password_env`. |
 | No conecta al origen que corre en tu máquina | Usa `source.container_host: host.docker.internal`. |
 | `run` termina con código 3 por `columns.yaml` vacío | Es la protección de la sección 12. Agrega reglas, usa `--allow-empty`, o `--schema-only '*'` si solo quieres la estructura. |

@@ -12,7 +12,7 @@ import (
 type MySQL struct{}
 
 func (MySQL) Name() string         { return "mysql" }
-func (MySQL) DefaultImage() string { return "mysql:8.0.32" }
+func (MySQL) DefaultImage() string { return "mysql:8.0.31" }
 
 func (MySQL) QuoteIdent(n string) string { return "`" + strings.ReplaceAll(n, "`", "``") + "`" }
 

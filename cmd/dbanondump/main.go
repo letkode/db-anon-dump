@@ -50,7 +50,7 @@ run / check flags:
       --strict          exit 3 if a personal-looking column has no pattern
       --log-dir DIR     folder for the run log (default: logs/ next to config.yaml, see logs: in config.yaml)
       --no-log          do not write a run log
-      --verbose         extra detail (container, tables, timings) and the database driver's own messages
+      --verbose         extra detail (container, tables, timings)
 
 check flags:
       --suggest         write columns.suggested.yaml: every flagged column with a commented-out suggestion
@@ -117,7 +117,7 @@ func run(args []string) int {
 		fs.BoolVar(&strict, "strict", false, "fail on unreviewed columns")
 		fs.StringVar(&logDir, "log-dir", "", "folder for the run log")
 		fs.BoolVar(&noLog, "no-log", false, "do not write a run log")
-		fs.BoolVar(&verbose, "verbose", false, "extra detail and the database driver's own messages")
+		fs.BoolVar(&verbose, "verbose", false, "extra detail")
 	}
 	if cmd == "check" {
 		fs.BoolVar(&suggestCols, "suggest", false, "write columns.suggested.yaml from the audit")
@@ -157,9 +157,8 @@ func run(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if !verbose { // the driver logs every failed connection attempt while the temporary database boots
-		_ = mysqldriver.SetLogger(log.New(io.Discard, "", 0))
-	}
+	// the driver logs every failed connection attempt while the temporary database boots: never useful
+	_ = mysqldriver.SetLogger(log.New(io.Discard, "", 0))
 
 	// run log: logs/<command>-<datetime>.log with everything printed here, the error and the durations
 	lg := logf

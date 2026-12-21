@@ -80,3 +80,10 @@ func contains(l []string, s string) bool {
 	}
 	return false
 }
+
+// 8.0.32's mysqldump issues FLUSH TABLES WITH READ LOCK under --single-transaction, which Amazon RDS denies.
+func TestMySQLDefaultImageAvoidsGlobalReadLock(t *testing.T) {
+	if got := (MySQL{}).DefaultImage(); got != "mysql:8.0.31" {
+		t.Errorf("DefaultImage = %s", got)
+	}
+}
