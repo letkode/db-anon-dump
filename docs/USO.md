@@ -479,8 +479,9 @@ dbanondump check --suggest --write -c ./config.yaml
 - Se escriben **activas** las reglas, `keep_tables` y las sugerencias que anonimizan. Las ambiguas (las que
   quedarían en `{KEEP}`) van comentadas en un bloque al final: decide cada una con una regla, o mueve la línea
   arriba de la marca (con su tabla).
-- Lo que ya está en `columns.yaml` no se modifica. El archivo anterior queda en `columns.yaml.bak`. Las líneas en
-  blanco del archivo pueden cambiar al reescribirlo.
+- `--write` solo inserta líneas en `columns.yaml`: lo que ya está no cambia, y si tu regla choca con una entrada
+  del archivo se avisa. El archivo anterior queda en `columns.yaml.bak` (`.bak.2`, ... en las siguientes). Con
+  anclas o alias YAML, o tablas en una sola línea `{...}`, no escribe y lo dice.
 - El resultado pasa el pre-vuelo antes de escribirse: si falla, no cambia nada.
 - Revisa los `{NULL}` sobre columnas JSON de configuración: anonimizan, pero pueden romper tu aplicación.
 

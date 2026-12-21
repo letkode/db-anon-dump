@@ -332,6 +332,9 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		for _, u := range unused {
 			o.logf("WARNING: suggest: %s matches nothing in the extracted tables (a typo?)", u)
 		}
+		for _, r := range suggest.Ignored(cfg.Suggest, dataTables, cfg.Rules) {
+			o.logf("WARNING: suggest: %s is ignored: columns.yaml already has another pattern for that column", r)
+		}
 		if len(entries) == 0 {
 			o.logf("--suggest: every column that looks personal already has a pattern, nothing to suggest")
 		} else {

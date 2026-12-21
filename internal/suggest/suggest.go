@@ -97,11 +97,14 @@ func Write(path string, d engine.Dialect, auditNote string, entries []Entry) err
 var plainKey = regexp.MustCompile(`^[A-Za-z0-9_$]+$`)
 
 func yamlKey(s string) string {
-	if plainKey.MatchString(s) {
+	// unquoted, these words and numbers would not decode as text
+	if plainKey.MatchString(s) && !yamlWord.MatchString(s) {
 		return s
 	}
 	return fmt.Sprintf("%q", s)
 }
+
+var yamlWord = regexp.MustCompile(`(?i)^(null|true|false|yes|no|on|off|y|n|[0-9_]+)$`)
 
 // fits is true when a value of at most n characters can be stored (n == 0: no known limit).
 func fits(charMax, n int) bool { return charMax == 0 || charMax >= n }
