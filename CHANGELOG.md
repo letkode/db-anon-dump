@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 - `suggest:` section in `config.yaml`: `keep_tables` (catalogue tables) and `rules` (`table.column` or
   `*.column`), the project's own decisions for `check --suggest`. A rule applies even when the audit does not
@@ -111,7 +113,8 @@ First release.
   `Release` workflow when a version tag is pushed.
 - CI: `go vet`, unit tests and end-to-end tests for MySQL, MariaDB and PostgreSQL.
 
-[Unreleased]: https://github.com/letkode/db-anon-dump/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/letkode/db-anon-dump/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/letkode/db-anon-dump/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/letkode/db-anon-dump/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/letkode/db-anon-dump/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/letkode/db-anon-dump/releases/tag/0.1.0
