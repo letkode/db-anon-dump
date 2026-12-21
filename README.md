@@ -20,13 +20,19 @@ Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 ## Inicio rápido
 
 Descarga el binario de la [última release](https://github.com/letkode/db-anon-dump/releases) (o compílalo
-con `make build`), verifica su suma con `SHA256SUMS` y déjalo en tu `PATH`:
+con `make build`), verifica su suma y déjalo en tu `PATH` (un solo bloque, no necesita el código):
 
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS
-install -m 0755 dbanondump-linux-amd64 ~/.local/bin/dbanondump
+cd "$(mktemp -d)"
+base=https://github.com/letkode/db-anon-dump/releases/latest/download
+curl -fLO "$base/dbanondump-linux-amd64" && curl -fLO "$base/SHA256SUMS"
+grep ' dbanondump-linux-amd64$' SHA256SUMS | sha256sum -c -
+mkdir -p ~/.local/bin && install -m 0755 dbanondump-linux-amd64 ~/.local/bin/dbanondump
 dbanondump version
 ```
+
+En ARM usa `dbanondump-linux-arm64`; en macOS `dbanondump-darwin-arm64` y `shasum -a 256 -c -`. Para una versión
+concreta cambia `latest/download` por `download/<versión>` (por ejemplo `download/0.3.0`).
 
 Los binarios `linux-amd64` y `linux-arm64` se prueban de punta a punta en el CI (MySQL, MariaDB y PostgreSQL).
 `darwin-arm64` solo se compila, arranca y valida un proyecto en un runner de macOS (sin Docker, así que no corre

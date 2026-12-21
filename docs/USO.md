@@ -83,14 +83,14 @@ gh release download <versión> --repo letkode/db-anon-dump -p dbanondump-linux-a
 O con `curl` (solo si el repositorio es público):
 
 ```bash
-curl -LO https://github.com/letkode/db-anon-dump/releases/download/<versión>/dbanondump-linux-amd64
-curl -LO https://github.com/letkode/db-anon-dump/releases/download/<versión>/SHA256SUMS
+base=https://github.com/letkode/db-anon-dump/releases/latest/download   # o .../download/<versión>
+curl -fLO "$base/dbanondump-linux-amd64" && curl -fLO "$base/SHA256SUMS"
 ```
 
 **Verificar e instalar**
 
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS        # en macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+grep " dbanondump-linux-amd64$" SHA256SUMS | sha256sum -c -   # en macOS: grep " dbanondump-darwin-arm64$" SHA256SUMS | shasum -a 256 -c -
 chmod +x dbanondump-linux-amd64
 mkdir -p ~/.local/bin
 install -m 0755 dbanondump-linux-amd64 ~/.local/bin/dbanondump
