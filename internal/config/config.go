@@ -147,18 +147,28 @@ type Tables struct {
 	SchemaOnly []string `yaml:"schema_only"`
 }
 
+// Suggest holds the project's own decisions for `check --suggest`.
+//
+//	keep_tables: names or globs of catalogue tables: their flagged columns are suggested as {KEEP}
+//	rules: "table.column" or "*.column" -> pattern
+type Suggest struct {
+	KeepTables []string          `yaml:"keep_tables"`
+	Rules      map[string]string `yaml:"rules"`
+}
+
 // Config is config.yaml plus the contents of the two files it points to.
 type Config struct {
-	Version   int    `yaml:"version"`
-	Engine    string `yaml:"engine"`
-	Source    Source `yaml:"source"`
-	Temp      Temp   `yaml:"temp"`
-	Output    string `yaml:"output"`
-	Tables    Tables `yaml:"tables"`
-	Logs      Logs   `yaml:"logs"`
-	Audit     *Audit `yaml:"audit"`
-	Columns   string `yaml:"columns"`   // path to columns.yaml (default: columns.yaml next to config.yaml)
-	Functions string `yaml:"functions"` // path to functions.yaml (default: functions.yaml next to config.yaml, optional)
+	Version   int      `yaml:"version"`
+	Engine    string   `yaml:"engine"`
+	Source    Source   `yaml:"source"`
+	Temp      Temp     `yaml:"temp"`
+	Output    string   `yaml:"output"`
+	Tables    Tables   `yaml:"tables"`
+	Logs      Logs     `yaml:"logs"`
+	Audit     *Audit   `yaml:"audit"`
+	Suggest   *Suggest `yaml:"suggest"`
+	Columns   string   `yaml:"columns"`   // path to columns.yaml (default: columns.yaml next to config.yaml)
+	Functions string   `yaml:"functions"` // path to functions.yaml (default: functions.yaml next to config.yaml, optional)
 
 	// Loaded from the files above.
 	Rules map[string]map[string]Rule `yaml:"-"`
@@ -337,6 +347,31 @@ func (c *Config) Validate() []error {
 		}
 	}
 
+	if c.Suggest != nil {
+		for _, s := range c.Suggest.KeepTables {
+			if !tableSpecRe.MatchString(s) || strings.HasPrefix(s, "!") {
+				add("config: suggest: keep_tables: invalid table spec %q (use a name, a glob with * or ?)", s)
+			}
+		}
+		keys := make([]string, 0, len(c.Suggest.Rules))
+		for k := range c.Suggest.Rules {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			table, col, ok := strings.Cut(k, ".")
+			if !ok || !identRe.MatchString(table) || !colRe.MatchString(col) {
+				add(`config: suggest: rules: %q must be "table.column" or "*.column"`, k)
+				continue
+			}
+			if d == nil {
+				continue
+			}
+			if _, perr := pattern.Parse(c.Suggest.Rules[k], d.QuoteString); perr != nil {
+				add("config: suggest: rules: %s: %v (pattern %q)", k, perr, c.Suggest.Rules[k])
+			}
+		}
+	}
 	if c.Audit != nil {
 		for _, n := range c.Audit.Names {
 			if _, err := regexp.Compile("(?i)" + n); err != nil {
