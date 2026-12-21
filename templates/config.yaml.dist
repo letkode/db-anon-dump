@@ -80,12 +80,12 @@ audit:
     - text
     - tinytext
 
-# Your decisions for `check --suggest` (with --write they go straight into columns.yaml). Optional.
-# suggest:
-#   keep_tables: [country, "cat_*"]        # catalogue tables: their flagged columns are {KEEP}
-#   rules:                                 # "table.column" or "*.column"; table.column wins
-#     "*.roles": "{KEEP}"
-#     "user.username": "user-{id}@example.test"
+# Your decisions for `check --suggest`. With --write they go straight into columns.yaml.
+suggest:
+  keep_tables: []          # catalogue tables, names or globs: [country, "cat_*"]. Their flagged columns are {KEEP}
+  rules: {}                # "table.column" or "*.column" (table.column wins). To add rules, replace {} with:
+  #   "*.roles": "{KEEP}"
+  #   "user.username": "user-{id}@example.test"
 
 # Which tables to extract. A spec is a name, a glob (user_*) or * for all. Excludes always win.
 tables:

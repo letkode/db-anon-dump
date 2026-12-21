@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `init` writes the `suggest:` section in `config.yaml` (empty) instead of leaving it commented out.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
