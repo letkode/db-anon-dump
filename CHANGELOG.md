@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `dbanondump setup`: choose your language (English or Spanish). It is saved in `~/.config/dbanondump/config.toml`
+  (`[ui] language`). Order: `DBANONDUMP_LANG`, that file, the system language, English.
+- `dbanondump update [--check] [--force]`: installs the latest release after verifying its signature and checksum.
+  Releases are signed from this version on (`SHA256SUMS.sig`); earlier versions must be installed by hand once.
+- `dbanondump doctor [-c FILE] [--offline] [--json]`: checks Docker, free space, the project files, the password and,
+  read only, the source (connection, tables, the columns of `columns.yaml`, `RELOAD` on MySQL and MariaDB, the
+  server version on PostgreSQL), and explains how to fix each problem. Exit code 6 if there is an error.
+- Exit code 8: `update` failed.
+
+### Changed
+- Built with Go 1.27.5.
+- The release workflow runs the tests first and signs `SHA256SUMS`.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed
