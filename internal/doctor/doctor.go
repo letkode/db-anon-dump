@@ -4,6 +4,7 @@ package doctor
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"os/exec"
 
@@ -19,6 +20,7 @@ type Deps struct {
 	Run       func(ctx context.Context, name string, args ...string) ([]byte, error)
 	FreeBytes func(path string) (uint64, error)
 	LoadEnv   func(dir string) ([]string, error) // merges the .env files of the project into the environment
+	Open      func(driver, dsn string) (*sql.DB, error)
 }
 
 // DefaultDeps are the real ones.
@@ -30,6 +32,7 @@ func DefaultDeps() Deps {
 		},
 		FreeBytes: freeBytes,
 		LoadEnv:   envfile.Apply,
+		Open:      sql.Open,
 	}
 }
 
@@ -50,6 +53,9 @@ func Run(ctx context.Context, o Options) *kit.Report {
 	checkDocker(ctx, o.Deps, r)
 	if cfg := checkProject(o, r); cfg != nil {
 		checkPassword(cfg, o.Deps, r)
+		if !o.Offline && cfg.Source.DumpFile == "" {
+			checkSource(ctx, cfg, o.Deps.Open, o.Deps.Getenv, r)
+		}
 	}
 	return r
 }
