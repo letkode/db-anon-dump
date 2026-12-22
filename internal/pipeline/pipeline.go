@@ -33,6 +33,7 @@ const (
 	ExitAnonymise = 5 // an anonymisation statement failed
 	ExitCheck     = 6 // a post-anonymisation check failed
 	ExitExtract   = 7 // extraction / import failed
+	ExitUpdate    = 8 // updating the program failed
 )
 
 // ExitError carries the process exit code.

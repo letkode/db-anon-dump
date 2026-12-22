@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/letkode/db-anon-dump/internal/runlog"
 	"github.com/letkode/db-anon-dump/internal/scaffold"
 	"github.com/letkode/db-anon-dump/internal/setup"
+	"github.com/letkode/db-anon-dump/internal/update"
 )
 
 var version = "dev" // set at build time: -ldflags "-X main.version=..."
@@ -35,8 +37,13 @@ Usage:
   dbanondump check    [flags]   validate against the real structure and list personal-looking columns
                                 without a pattern (loads no data, writes nothing)
   dbanondump validate [flags]   offline lint of the config file (no Docker, no database)
+  dbanondump update   [flags]   install the latest signed release
   dbanondump setup    [flags]   choose your language (saved in your personal config.toml)
   dbanondump version
+
+update flags:
+      --check           only say whether there is a newer version
+      --force           install the latest release even if it is not newer (needed for development builds)
 
 setup flags:
       --lang en|es      save this language without asking
@@ -71,7 +78,7 @@ run flags:
       --keep-container  keep the temporary container (it holds REAL data until you remove it)
 
 Exit codes: 0 ok | 2 usage | 3 config / pre-flight problem or --strict | 5 anonymisation failed
-            6 a check failed | 7 extraction or import failed
+            6 a check failed | 7 extraction or import failed | 8 update failed
 `
 
 func main() {
@@ -102,6 +109,8 @@ func run(args []string) int {
 		return runInit(rest)
 	case "setup":
 		return runSetup(rest)
+	case "update":
+		return runUpdate(rest)
 	case "run", "check", "validate":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
@@ -219,6 +228,31 @@ func run(args []string) int {
 		logf("log: %s", rl.Path())
 	}
 	return code
+}
+
+// runUpdate installs the latest release. Usage: dbanondump update [--check] [--force]
+func runUpdate(args []string) int {
+	fs := flag.NewFlagSet("update", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	check := fs.Bool("check", false, "only say whether there is a newer version")
+	force := fs.Bool("force", false, "install the latest release even if it is not newer")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return pipeline.ExitUsage
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := update.Run(ctx, update.Options{
+		Check: *check, Force: *force, Version: version, Out: os.Stdout,
+		Client: update.DefaultClient(os.Getenv), Executable: os.Executable, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+	})
+	if err != nil {
+		logf("ERROR: %v", err)
+		return pipeline.ExitUpdate
+	}
+	return 0
 }
 
 // runSetup saves the personal preferences. Usage: dbanondump setup [--lang en|es]
