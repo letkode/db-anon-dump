@@ -18,9 +18,11 @@ import (
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"github.com/letkode/db-anon-dump/internal/config"
+	"github.com/letkode/db-anon-dump/internal/msg"
 	"github.com/letkode/db-anon-dump/internal/pipeline"
 	"github.com/letkode/db-anon-dump/internal/runlog"
 	"github.com/letkode/db-anon-dump/internal/scaffold"
+	"github.com/letkode/db-anon-dump/internal/setup"
 )
 
 var version = "dev" // set at build time: -ldflags "-X main.version=..."
@@ -33,7 +35,11 @@ Usage:
   dbanondump check    [flags]   validate against the real structure and list personal-looking columns
                                 without a pattern (loads no data, writes nothing)
   dbanondump validate [flags]   offline lint of the config file (no Docker, no database)
+  dbanondump setup    [flags]   choose your language (saved in your personal config.toml)
   dbanondump version
+
+setup flags:
+      --lang en|es      save this language without asking
 
 init flags:
       --force           overwrite the files if they already exist
@@ -80,6 +86,11 @@ func run(args []string) int {
 		return pipeline.ExitUsage
 	}
 	cmd, rest := args[0], args[1:]
+	lang, err := msg.Resolve(os.Getenv)
+	if err != nil {
+		logf("warning: cannot read your personal config.toml: %v", err)
+	}
+	msg.Init(lang)
 	switch cmd {
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -89,6 +100,8 @@ func run(args []string) int {
 		return 0
 	case "init":
 		return runInit(rest)
+	case "setup":
+		return runSetup(rest)
 	case "run", "check", "validate":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
@@ -206,6 +219,26 @@ func run(args []string) int {
 		logf("log: %s", rl.Path())
 	}
 	return code
+}
+
+// runSetup saves the personal preferences. Usage: dbanondump setup [--lang en|es]
+func runSetup(args []string) int {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	lang := fs.String("lang", "", "language to save (en or es)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return pipeline.ExitUsage
+	}
+	info, err := os.Stdin.Stat()
+	terminal := err == nil && info.Mode()&os.ModeCharDevice != 0
+	if err := setup.Run(setup.Options{Lang: *lang, Terminal: terminal, In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv}); err != nil {
+		logf("ERROR: %v", err)
+		return pipeline.ExitUsage
+	}
+	return 0
 }
 
 // runInit writes the starter files. Usage: dbanondump init [--force] [dir]

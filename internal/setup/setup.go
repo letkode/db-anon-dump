@@ -1,0 +1,73 @@
+// Package setup saves the personal preferences of the person using dbanondump (for now, the language).
+package setup
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/letkode/go-cli-kit/i18n"
+	"github.com/letkode/go-cli-kit/userconfig"
+
+	"github.com/letkode/db-anon-dump/internal/msg"
+)
+
+// Options of Run.
+type Options struct {
+	Lang     string // --lang: save this language without asking
+	Terminal bool   // whether stdin is a terminal, so it can ask
+	In       io.Reader
+	Out      io.Writer
+	Getenv   func(string) string
+}
+
+// Run saves the language in the personal config.toml.
+func Run(o Options) error {
+	path, err := userconfig.Path("dbanondump", o.Getenv("DBANONDUMP_USER_CONFIG"))
+	if err != nil {
+		return err
+	}
+	var lang i18n.Lang
+	switch {
+	case o.Lang != "":
+		l, ok := i18n.Parse(o.Lang)
+		if !ok {
+			return errors.New(msg.T("setup.unsupported", o.Lang))
+		}
+		lang = l
+	case !o.Terminal:
+		_, err := fmt.Fprintln(o.Out, msg.T("setup.no_terminal"))
+		return err
+	default:
+		if lang, err = ask(o, path); err != nil {
+			return err
+		}
+	}
+	if err := userconfig.SetLanguage(path, lang); err != nil {
+		return err
+	}
+	msg.Init(lang) // the rest of the output is already in the language just chosen
+	_, err = fmt.Fprintf(o.Out, "%s\n%s\n", msg.T("setup.saved", string(lang), path), msg.T("setup.next"))
+	return err
+}
+
+// ask offers the language of the system, or the one saved before, and takes the answer. A wrong answer is
+// asked once more.
+func ask(o Options, path string) (i18n.Lang, error) {
+	saved, _ := userconfig.Load(path)
+	hint := i18n.Resolve("", saved.Language, i18n.SystemLang(o.Getenv))
+	in := bufio.NewReader(o.In)
+	for try := 0; try < 2; try++ {
+		fmt.Fprint(o.Out, msg.T("setup.ask", string(hint)))
+		line, _ := in.ReadString('\n')
+		if answer := strings.TrimSpace(line); answer == "" {
+			return hint, nil
+		} else if l, ok := i18n.Parse(answer); ok {
+			return l, nil
+		}
+		fmt.Fprintln(o.Out, msg.T("setup.invalid", strings.TrimSpace(line)))
+	}
+	return "", errors.New(msg.T("setup.gave_up"))
+}

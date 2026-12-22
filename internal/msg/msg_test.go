@@ -52,9 +52,9 @@ func TestResolve(t *testing.T) {
 		vars map[string]string
 		want i18n.Lang
 	}{
-		"env wins over file":   {map[string]string{"DBANONDUMP_LANG": "es", "DBANONDUMP_USER_CONFIG": saved, "LANG": "en_US"}, i18n.Es},
-		"file wins over LANG":  {map[string]string{"DBANONDUMP_USER_CONFIG": saved, "LANG": "es_CL.UTF-8"}, i18n.En},
-		"system language":      {map[string]string{"DBANONDUMP_USER_CONFIG": configWith(t, ""), "LANG": "es_CL.UTF-8"}, i18n.Es},
+		"env wins over file":    {map[string]string{"DBANONDUMP_LANG": "es", "DBANONDUMP_USER_CONFIG": saved, "LANG": "en_US"}, i18n.Es},
+		"file wins over LANG":   {map[string]string{"DBANONDUMP_USER_CONFIG": saved, "LANG": "es_CL.UTF-8"}, i18n.En},
+		"system language":       {map[string]string{"DBANONDUMP_USER_CONFIG": configWith(t, ""), "LANG": "es_CL.UTF-8"}, i18n.Es},
 		"nothing means English": {map[string]string{"DBANONDUMP_USER_CONFIG": configWith(t, "")}, i18n.En},
 	} {
 		got, err := Resolve(env(tt.vars))
