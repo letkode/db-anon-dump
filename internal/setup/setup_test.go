@@ -71,3 +71,13 @@ func TestSetupKeepsOtherSettings(t *testing.T) {
 		t.Errorf("err %v, file %q", err, saved)
 	}
 }
+
+// Without an answer (end of input, Ctrl-D) nothing is chosen and nothing is written.
+func TestSetupNoAnswerWritesNothing(t *testing.T) {
+	for _, in := range []string{"", "es"} { // no newline at all, or an answer cut by the end of the input
+		_, saved, err := run(t, Options{Terminal: true, In: strings.NewReader(in)}, "")
+		if in == "" && (err == nil || saved != "") {
+			t.Errorf("empty input: err %v, file %q", err, saved)
+		}
+	}
+}

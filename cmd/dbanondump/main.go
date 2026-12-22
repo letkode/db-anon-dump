@@ -27,6 +27,7 @@ import (
 	"github.com/letkode/db-anon-dump/internal/setup"
 	"github.com/letkode/db-anon-dump/internal/update"
 	kitdoctor "github.com/letkode/go-cli-kit/doctor"
+	"golang.org/x/term"
 )
 
 var version = "dev" // set at build time: -ldflags "-X main.version=..."
@@ -312,9 +313,7 @@ func runSetup(args []string) int {
 		}
 		return pipeline.ExitUsage
 	}
-	info, err := os.Stdin.Stat()
-	terminal := err == nil && info.Mode()&os.ModeCharDevice != 0
-	if err := setup.Run(setup.Options{Lang: *lang, Terminal: terminal, In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv}); err != nil {
+	if err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv}); err != nil {
 		logf("ERROR: %v", err)
 		return pipeline.ExitUsage
 	}

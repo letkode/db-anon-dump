@@ -139,3 +139,19 @@ func TestOfflineSkipsSource(t *testing.T) {
 		t.Errorf("the source was opened %d time(s)", calls)
 	}
 }
+
+func TestPgMajorTricky(t *testing.T) {
+	for image, want := range map[string]int{
+		"registry.example.com:5000/postgres:16": 16, "postgres:16-alpine": 16, "postgis/postgis:16-3.4": 16,
+		"postgres:16@sha256:0123abcd": 16, "registry.example.com:5000/postgis/postgis:15.3": 15,
+	} {
+		if got, ok := pgMajor(image); !ok || got != want {
+			t.Errorf("pgMajor(%q) = %d, %v; want %d", image, got, ok, want)
+		}
+	}
+	for _, image := range []string{"registry.example.com:5000/postgres", "postgres@sha256:0123abcd", "postgres", "ghcr.io/x/pg17:1.0", "mycompany/db:16"} {
+		if got, ok := pgMajor(image); ok {
+			t.Errorf("pgMajor(%q) = %d, want unknown", image, got)
+		}
+	}
+}

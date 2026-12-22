@@ -65,7 +65,7 @@ var es = map[string]string{
 	"doctor.privilege.unreadable":    "no se pueden leer los privilegios de la cuenta",
 	"doctor.privilege.warn":          "la cuenta no tiene RELOAD ni FLUSH_TABLES",
 	"doctor.privilege.warn.cause":    "mysqldump 8.0.32 o posterior lo pide con --single-transaction, y %s puede ser una de esas versiones",
-	"doctor.privilege.warn.fix":      "use la imagen por defecto (%s), o concédalo: GRANT RELOAD ON *.* TO 'usuario'@'%%' (Amazon RDS no lo permite: use la imagen por defecto)",
+	"doctor.privilege.warn.fix":      "use la imagen por defecto (%s), o concédalo: GRANT RELOAD ON *.* TO 'usuario'@'%%'. Amazon RDS niega el bloqueo global de lectura que toma mysqldump 8.0.32 o posterior, así que en RDS use la imagen por defecto",
 	"doctor.pg.ok":                   "servidor PostgreSQL %d, imagen %s",
 	"doctor.pg.unreadable":           "no se puede leer la versión del servidor PostgreSQL",
 	"doctor.pg.older":                "la imagen de la base temporal (%s) es anterior al servidor (%d)",

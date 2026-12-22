@@ -198,3 +198,22 @@ func TestRunNoKey(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A build made from a git checkout is a development build: it is not replaced without --force.
+func TestRunLocalBuildsNeedForce(t *testing.T) {
+	for _, version := range []string{"0.4.0-3-gabc1234", "0.4.0-dirty", "0.4.0-3-gabc1234-dirty"} {
+		r, path := newRelease(t), exe(t)
+		o := opts(t, r, path, &bytes.Buffer{})
+		o.Version = version
+		if err := Run(context.Background(), o); err == nil || !strings.Contains(err.Error(), "--force") || content(t, path) != "old" {
+			t.Errorf("%s: err %v, exe %q", version, err, content(t, path))
+		}
+	}
+	// a real pre-release is still a release
+	r, path := newRelease(t), exe(t)
+	o := opts(t, r, path, &bytes.Buffer{})
+	o.Version = "0.5.0-rc1"
+	if err := Run(context.Background(), o); err != nil || content(t, path) != "new program" {
+		t.Errorf("0.5.0-rc1: err %v, exe %q", err, content(t, path))
+	}
+}

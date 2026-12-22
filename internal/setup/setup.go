@@ -61,7 +61,10 @@ func ask(o Options, path string) (i18n.Lang, error) {
 	in := bufio.NewReader(o.In)
 	for try := 0; try < 2; try++ {
 		fmt.Fprint(o.Out, msg.T("setup.ask", string(hint)))
-		line, _ := in.ReadString('\n')
+		line, err := in.ReadString('\n')
+		if err != nil && strings.TrimSpace(line) == "" {
+			break // the input ended (Ctrl-D, /dev/null): nothing was chosen
+		}
 		if answer := strings.TrimSpace(line); answer == "" {
 			return hint, nil
 		} else if l, ok := i18n.Parse(answer); ok {

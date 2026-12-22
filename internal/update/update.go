@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	kit "github.com/letkode/go-cli-kit/update"
 
@@ -20,6 +21,9 @@ const (
 	repo        = "letkode/db-anon-dump"
 	releasesURL = "https://github.com/" + repo + "/releases"
 )
+
+// localBuild matches the versions that git describe gives to a build made from a checkout: 0.5.0-3-gabc1234, 0.5.0-dirty.
+var localBuild = regexp.MustCompile(`-\d+-g[0-9a-f]+|-dirty`)
 
 //go:embed release.pub
 var releasePub string
@@ -79,7 +83,7 @@ func Run(ctx context.Context, o Options) error {
 		return fail(err)
 	}
 	if !o.Force {
-		if !kit.IsRelease(o.Version) {
+		if !kit.IsRelease(o.Version) || localBuild.MatchString(o.Version) {
 			return &Error{text: msg.T("update.dev_build", o.Version, release.Version), err: errors.ErrUnsupported}
 		}
 		if !kit.Newer(release.Version, o.Version) {

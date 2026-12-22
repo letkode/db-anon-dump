@@ -34,16 +34,22 @@ func mysqlPrivilege(grants []string) bool {
 	return false
 }
 
-// pgMajor is the major version of a postgres image, from its tag ("postgres:16", "postgres:15.4-alpine").
+// pgMajor is the major version of a postgres or postgis image, from its tag ("postgres:16", "postgres:15.4-alpine",
+// "registry:5000/postgis/postgis:16-3.4"). For anything else (no tag, a digest only, another repository) it
+// reports that it cannot tell.
 func pgMajor(image string) (int, bool) {
-	tag := image[strings.LastIndex(image, ":")+1:]
-	digits := tag
+	name, _, _ := strings.Cut(image, "@") // a digest says nothing about the version
+	name = name[strings.LastIndex(name, "/")+1:]
+	repo, tag, ok := strings.Cut(name, ":")
+	if !ok || (repo != "postgres" && repo != "postgis") {
+		return 0, false
+	}
 	end := 0
-	for end < len(digits) && digits[end] >= '0' && digits[end] <= '9' {
+	for end < len(tag) && tag[end] >= '0' && tag[end] <= '9' {
 		end++
 	}
-	n, err := strconv.Atoi(digits[:end])
-	return n, err == nil && strings.Contains(image, ":")
+	n, err := strconv.Atoi(tag[:end])
+	return n, err == nil
 }
 
 // mask hides the password in a text that comes from a driver.
