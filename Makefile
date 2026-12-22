@@ -1,5 +1,5 @@
 # Everything runs in Docker: you only need Docker installed (no Go toolchain on the host).
-GO_IMAGE ?= golang:1.23
+GO_IMAGE ?= golang:1.27.5
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 UIDGID   := $(shell id -u):$(shell id -g)
 RUN_GO    = docker run --rm -v "$(CURDIR)":/src -w /src -e GOFLAGS=-buildvcs=false \
