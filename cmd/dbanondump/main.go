@@ -87,7 +87,7 @@ run flags:
       --parallel N      tables anonymised at the same time (default min(4, CPUs))
       --keep-container  keep the temporary container (it holds REAL data until you remove it)
 
-Exit codes: 0 ok | 2 usage | 3 config / pre-flight problem or --strict | 5 anonymisation failed
+Exit codes: 0 ok | 2 usage | 3 config / pre-flight problem, --strict, or setup cannot write | 5 anonymisation failed
             6 a check failed (check, doctor) | 7 extraction or import failed | 8 update failed
 `
 
@@ -313,11 +313,24 @@ func runSetup(args []string) int {
 		}
 		return pipeline.ExitUsage
 	}
-	if err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv}); err != nil {
+	err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv})
+	if err != nil && !errors.Is(err, setup.ErrNoTerminal) { // that one already printed what to do
 		logf("ERROR: %v", err)
-		return pipeline.ExitUsage
 	}
-	return 0
+	return setupExit(err)
+}
+
+// setupExit is the exit code of setup: 3 when the personal config.toml cannot be written, 2 for bad usage or
+// when nothing was chosen.
+func setupExit(err error) int {
+	var we *setup.WriteError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &we):
+		return pipeline.ExitConfig
+	}
+	return pipeline.ExitUsage
 }
 
 // runInit writes the starter files. Usage: dbanondump init [--force] [dir]

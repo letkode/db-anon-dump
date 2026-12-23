@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"go.letkode.cl/dbanondump/internal/doctor"
 	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/pipeline"
+	"go.letkode.cl/dbanondump/internal/setup"
 )
 
 func healthyDeps() doctor.Deps {
@@ -86,5 +88,21 @@ func TestRunInitsLanguage(t *testing.T) {
 	t.Setenv("DBANONDUMP_USER_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
 	if code := run([]string{"version"}); code != 0 || msg.Lang() != i18n.Es {
 		t.Errorf("exit %d, language %q", code, msg.Lang())
+	}
+}
+
+func TestSetupExitCodes(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+	}{
+		"no terminal":  {setup.ErrNoTerminal, pipeline.ExitUsage},
+		"cannot write": {&setup.WriteError{Err: errors.New("denied")}, pipeline.ExitConfig},
+		"bad language": {errors.New("unsupported language"), pipeline.ExitUsage},
+		"fine":         {nil, 0},
+	} {
+		if got := setupExit(tt.err); got != tt.want {
+			t.Errorf("%s: %d, want %d", name, got, tt.want)
+		}
 	}
 }
