@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 - `dbanondump setup`: choose your language (English or Spanish). It is saved in `~/.config/dbanondump/config.toml`
   (`[ui] language`). Order: `DBANONDUMP_LANG`, that file, the system language, English.
