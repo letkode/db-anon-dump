@@ -61,4 +61,5 @@ var enLib = map[string]string{"pattern.unmatched_close": "unmatched '}' at posit
 	"suggest.header":              "## columns.suggested.yaml -- written by `dbanondump check --suggest`.\n## EVERY line below is commented out: nothing is anonymised until you decide.\n##   1. Read each column. Uncomment (remove the leading \"# \") the ones you want and fix the pattern.\n##   2. Rename this file to columns.yaml, or copy the lines you want into the one you already have.\n##   3. Run: dbanondump validate -c config.yaml  and  dbanondump check -c config.yaml\n## The suggestions come only from the column NAME and TYPE. They are a starting point, not a review:\n## a \"decide\" note means there is no safe automatic suggestion (free text, JSON, or an ambiguous name).\n## {KEEP} would leave the real data in the dump; use it only for columns you have checked.\n",
 	"suggest.cannot_break":        "cannot add to this file without breaking it, add the columns by hand",
 	"config.suggest_rule_form":    "config: suggest: rules: %q must be \"table.column\" or \"*.column\"",
+	"suggest.note.rule":           "rule from config.yaml",
 }

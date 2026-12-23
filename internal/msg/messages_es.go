@@ -73,4 +73,5 @@ var esCmd = map[string]string{
 	"doctor.pg.older":                     "la imagen de la base temporal (%s) es anterior al servidor (%d)",
 	"doctor.pg.older.cause":               "pg_dump se niega a volcar un servidor más nuevo que él",
 	"doctor.pg.older.fix":                 "ponga temp.image en postgres:%d (o posterior) en config.yaml",
+	"doctor.space.unsupported":            "no disponible en este sistema",
 }

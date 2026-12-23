@@ -61,4 +61,5 @@ var esLib = map[string]string{"pattern.unmatched_close": "'}' sin abrir en la po
 	"suggest.header":              "## columns.suggested.yaml -- escrito por `dbanondump check --suggest`.\n## TODAS las líneas de abajo están comentadas: no se anonimiza nada hasta que usted decida.\n##   1. Lea cada columna. Descomente (quite el \"# \" inicial) las que quiera y corrija el patrón.\n##   2. Renombre este archivo a columns.yaml, o copie las líneas que quiera en el que ya tiene.\n##   3. Ejecute: dbanondump validate -c config.yaml  y  dbanondump check -c config.yaml\n## Las sugerencias salen solo del NOMBRE y el TIPO de la columna. Son un punto de partida, no una revisión:\n## una nota \"decida\" significa que no hay una sugerencia automática segura (texto libre, JSON o un nombre ambiguo).\n## {KEEP} dejaría los datos reales en el volcado; úselo solo en las columnas que haya revisado.\n",
 	"suggest.cannot_break":        "no se puede agregar a este archivo sin dañarlo, agregue las columnas a mano",
 	"config.suggest_rule_form":    "config: suggest: rules: %q debe ser \"tabla.columna\" o \"*.columna\"",
+	"suggest.note.rule":           "regla de config.yaml",
 }

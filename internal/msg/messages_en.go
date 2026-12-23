@@ -73,4 +73,5 @@ var enCmd = map[string]string{
 	"doctor.pg.older":                     "the image of the temporary database (%s) is older than the server (%d)",
 	"doctor.pg.older.cause":               "pg_dump refuses to dump a server newer than itself",
 	"doctor.pg.older.fix":                 "set temp.image to postgres:%d (or newer) in config.yaml",
+	"doctor.space.unsupported":            "not supported on this system",
 }

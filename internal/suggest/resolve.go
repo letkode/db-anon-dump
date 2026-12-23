@@ -6,6 +6,7 @@ import (
 
 	"go.letkode.cl/dbanondump/internal/config"
 	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/pattern"
 	"go.letkode.cl/dbanondump/internal/plan"
 )
@@ -73,7 +74,7 @@ func Resolve(d engine.Dialect, s *config.Suggest, tables []string, skip map[stri
 			var e Entry
 			switch {
 			case ruled:
-				e = Entry{Pattern: pat, Note: "rule from config.yaml", Active: true}
+				e = Entry{Pattern: pat, Note: msg.T("suggest.note.rule"), Active: true}
 			case !isFlagged:
 				continue
 			case keep[t]:
