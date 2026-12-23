@@ -1,0 +1,78 @@
+# columns.yaml -- SOLO las columnas a anonimizar. Toda otra columna de toda tabla se copia TAL CUAL.
+#
+# Estructura:   tabla:
+#                 columna: "patrón"
+#
+# Un patrón es texto con expresiones SQL entre llaves. Lo que está fuera de las llaves es literal; lo que está
+# dentro es SQL del motor declarado en config.yaml.
+#
+#   "user-{id}@example.test"    ->  user-15@example.test
+#   "{NULL}"                    ->  NULL (una columna NOT NULL recibe '' / 0 / '{}' / false / 1970-01-01 según su tipo)
+#   "{KEEP}"                    ->  revisada, deja la columna como está (silencia la auditoría)
+#
+# Reglas que se aplican solas:
+#   * un NULL sigue siendo NULL
+#   * use {id} (u otra columna NO anonimizada) para que los mismos datos coincidan entre tablas y los JOIN sigan funcionando
+#   * las columnas de texto UNIQUE se manejan por usted (la tabla necesita una columna `id`)
+#   * una entrada exacta de tabla gana sobre el comodín "*"
+#   * una columna que no existe es un error, salvo que esté marcada `optional: true`
+#
+# Después de cambiar este archivo:   dbanondump validate -c config.yaml   y   dbanondump check -c config.yaml
+# `check --strict` falla cuando una columna que parece personal (JSON/texto, o un nombre como email/phone/rut)
+# no tiene patrón: agregue uno, o márquela "{KEEP}".
+
+# "*" se aplica a TODA tabla extraída que tenga una columna con ese nombre.
+"*":
+  ip_address: "192.0.2.{(id MOD 254) + 1}"      # TEST-NET-1: un rango solo para documentación
+
+user:
+  # --- identidad ------------------------------------------------------------------------------------
+  username: "user-{id}"
+  firstname: "Nombre{id}"
+  lastname: "Apellido{id}"
+  email: "user-{id}@example.test"
+  phone: "+56900{LPAD(id MOD 1000000, 6, '0')}"
+  identification: "{fake_rut(20000000 + id)}"   # un RUT de aspecto válido, desde functions.yaml
+  linkedin: "https://example.test/in/dev-user/{id}"
+  # --- datos sensibles ------------------------------------------------------------------------------
+  birthdate: "{MAKEDATE(YEAR(birthdate), 1)}"   # 1 de enero del mismo año: conserva la edad, oculta el día
+  gender: "{IF(id MOD 2 = 0, 'M', 'F')}"
+  # --- texto libre y JSON: elimínelos ---------------------------------------------------------------
+  brief: "{NULL}"
+  description: "{NULL}"
+  # --- archivos -------------------------------------------------------------------------------------
+  video_cv: "dev/video-{id}.mp4"
+  # --- una columna que solo existe en algunos entornos ----------------------------------------------
+  plain_password:
+    pattern: "{NULL}"
+    optional: true
+  # --- revisada y dejada intencionalmente como está -------------------------------------------------
+  country: "{KEEP}"
+
+candidate:
+  # La misma fórmula que `user` con el id del usuario como clave: candidate y user muestran a la misma persona.
+  # Los candidatos sin cuenta (user_id NULL) reciben un rango aparte (900000 + id).
+  firstname: "Nombre{COALESCE(user_id, 900000 + id)}"
+  lastname: "Apellido{COALESCE(user_id, 900000 + id)}"
+  email: "user-{COALESCE(user_id, 900000 + id)}@example.test"
+  identification: "{fake_rut(20000000 + COALESCE(user_id, 900000 + id))}"
+
+mail:
+  from_email: "mail-{id}@example.test"
+  to_email: "mail-{id}-to@example.test"
+  body_text: "{NULL}"
+  body_html: "{NULL}"
+
+# Texto libre que vale la pena conservar: en vez de eliminarlo con {NULL}, enmascare solo los correos y los
+# teléfonos escritos dentro. Use un escalar de bloque (`|-`) para que las barras invertidas se tomen literalmente.
+# Esto cubre solo formatos comunes (correos corrientes, móviles chilenos); si la columna es
+# sensible, {NULL} es más seguro.
+article:                                          # cualquier tabla con una columna de texto libre
+  body: |-
+    {REGEXP_REPLACE(REGEXP_REPLACE(body, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', '[email removed]'), '(\\+?56)?[ ]?9[ ]?[0-9]{4}[ ]?[0-9]{4}', '[phone removed]')}
+
+# PostgreSQL usa su propio SQL, por ejemplo:
+#   birthdate: "{make_date(EXTRACT(YEAR FROM birthdate)::int, 1, 1)}"
+#   phone: "+56900{LPAD((id % 1000000)::text, 6, '0')}"
+#   body: |-
+#     {regexp_replace(regexp_replace(body, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email removed]', 'g'), '(\+?56)?[ ]?9[ ]?[0-9]{4}[ ]?[0-9]{4}', '[phone removed]', 'g')}

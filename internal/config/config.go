@@ -93,7 +93,7 @@ type Audit struct {
 }
 
 // DefaultAuditNames is the built-in list of column-name patterns used when config.yaml has no `audit:`.
-// templates/config.yaml.dist repeats it; a test keeps both in sync.
+// templates/*/config.yaml.dist repeat it; a test keeps them in sync.
 var DefaultAuditNames = []string{
 	"mail", "phone", "fono", "celular", "rut", "dni", "passport", "pasaporte", "name", "nombre", "apellido",
 	"address", "direccion", "birth", "nacimiento", "^ip$", "ip_address", "token", "password", "secret", "salt",

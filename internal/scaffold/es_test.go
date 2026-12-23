@@ -17,10 +17,10 @@ func spanish(t *testing.T) {
 func TestExistingFilesErrorInSpanish(t *testing.T) {
 	spanish(t)
 	dir := t.TempDir()
-	if _, err := Write(dir, false); err != nil {
+	if _, err := Write(dir, false, i18n.Es); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Write(dir, false)
+	_, err := Write(dir, false, i18n.Es)
 	if err == nil || !strings.Contains(err.Error(), "ya existen") || strings.Contains(err.Error(), "already exist") {
 		t.Errorf("err = %v", err)
 	}

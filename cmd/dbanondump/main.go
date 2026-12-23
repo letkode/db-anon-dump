@@ -297,7 +297,7 @@ func runInit(args []string) int {
 			dir = a
 		}
 	}
-	written, err := scaffold.Write(dir, force)
+	written, err := scaffold.Write(dir, force, msg.Lang())
 	if err != nil {
 		logf("main.error", err)
 		return pipeline.ExitUsage

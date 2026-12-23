@@ -1,0 +1,101 @@
+# config.yaml -- ajustes principales de dbanondump.
+#
+#   dbanondump init                         (escribe config.yaml, columns.yaml, functions.yaml y .env)
+#   dbanondump validate -c config.yaml      # revisión sin conexión de los tres archivos
+#   dbanondump check    -c config.yaml      # valida contra la estructura real y lista las columnas sin revisar
+#   dbanondump run      -c config.yaml      # extrae, anonimiza y escribe el volcado
+#
+# Las rutas relativas se resuelven desde la carpeta de este archivo.
+
+version: 1
+
+# Un proyecto = un motor. Los patrones de columns.yaml se escriben en el SQL propio de ese motor.
+engine: mysql               # mysql | mariadb | postgres
+
+# De dónde vienen los datos. Use una cuenta de SOLO LECTURA, idealmente en una réplica: la herramienta solo lee.
+# La contraseña NUNCA se escribe aquí: póngala en el archivo .env junto a este (lo escribe `dbanondump init`)
+#     DBANONDUMP_SOURCE_PASSWORD='...'
+# o expórtela como variable de entorno (una variable ya exportada gana sobre los archivos .env).
+source:
+  host: replica.internal
+  port: 3306                # por defecto: 3306 (5432 para postgres)
+  user: readonly
+  database: myapp
+  # password_env: DBANONDUMP_SOURCE_PASSWORD   # nombre de la variable de entorno que guarda la contraseña
+  # container_host: host.docker.internal       # el host del origen visto desde el contenedor temporal
+  #                                            # (hace falta cuando el origen corre en ESTA máquina)
+  # dump_file: ./prod.sql.gz                   # alternativa: importar un volcado existente en vez de conectar
+
+# La base de datos desechable donde se anonimizan los datos. Se elimina al final, incluso si hay errores.
+temp:
+  image: mysql:8.0.31       # la misma versión mayor que el origen (por defecto: la imagen habitual del motor)
+  # database: anon_tmp
+  # tmpfs: true             # guarda sus datos en RAM: más rápido, usa memoria
+  # extra_args: ["--innodb-buffer-pool-size=2G"]
+
+# Dónde se escribe el volcado. El sufijo ".gz" lo comprime.
+#   {datetime} -> 20261118-153045   (así dos ejecuciones el mismo día nunca se sobrescriben)
+#   {date}     -> 2026-11-18
+output: output/dev-dump-{datetime}.sql.gz
+
+# Registro de la ejecución: un archivo por `run` / `check`, logs/<comando>-<fecha-hora>.log, con todo lo que sale
+# en pantalla (con la hora), el error si falla, y un resumen con la duración total y el tiempo de cada fase.
+# Puede citar fragmentos de datos reales en errores de SQL, así que se crea con modo 0600 y logs/ está en .gitignore.
+# logs:
+#   dir: logs               # relativo a este archivo; "" = no escribir registros (por defecto: logs)
+#   keep: 30                # conserva solo los N archivos de registro más nuevos (por defecto 0 = conserva todo)
+
+# Auditoría: qué columnas informan `check` y `run` como "parece personal" cuando columns.yaml no les da patrón.
+# Esta sección REEMPLAZA las listas incorporadas, por eso se muestra completa: tradúzcala, agregue sus propios
+# nombres de columna, quite lo que no aplique. Borre toda la sección para usar las listas incorporadas.
+audit:
+  names:                   # expresiones regulares sin distinguir mayúsculas, aplicadas al nombre de la COLUMNA
+    - mail
+    - phone
+    - fono
+    - celular
+    - rut
+    - dni
+    - passport
+    - pasaporte
+    - name
+    - nombre
+    - apellido
+    - address
+    - direccion
+    - birth
+    - nacimiento
+    - ^ip$
+    - ip_address
+    - token
+    - password
+    - secret
+    - salt
+    - linkedin
+    - identification
+  types:                   # tipos de dato (como los informa la base de datos) que pueden guardar cualquier cosa
+    - json
+    - longtext
+    - mediumtext
+    - text
+    - tinytext
+
+# Sus decisiones para `check --suggest`. Con --write pasan directo a columns.yaml.
+suggest:
+  keep_tables: []          # tablas de catálogo, nombres o patrones: [country, "cat_*"]. Sus columnas marcadas son {KEEP}
+  rules: {}                # "tabla.columna" o "*.columna" (tabla.columna gana). Para agregar reglas, reemplace {} por:
+  #   "*.roles": "{KEEP}"
+  #   "user.username": "user-{id}@example.test"
+
+# Qué tablas extraer. Una especificación es un nombre, un patrón (user_*) o * para todas. Las exclusiones siempre ganan.
+tables:
+  include: ["*"]
+  exclude: [mail_log, audit_*]      # NO van en el volcado (ni siquiera la estructura)
+  # schema_only: [job_queue, app_request]   # van en el volcado con su estructura, pero SIN filas
+  #                                         # [] o ausente = todas las tablas llevan sus datos; ["*"] = solo estructura
+  #                                         # (también: --schema-only 'job_queue,app_*' en la línea de comandos, se suma a esta lista)
+
+# Los otros dos archivos. Ambos son opcionales aquí: los valores por defecto son los archivos de abajo, junto a este
+# (columns.yaml debe existir; functions.yaml se usa solo si existe).
+columns: columns.yaml
+functions: functions.yaml
