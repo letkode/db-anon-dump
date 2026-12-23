@@ -8,7 +8,7 @@ import (
 	"os"
 	"os/exec"
 
-	kit "github.com/letkode/go-cli-kit/doctor"
+	kit "go.letkode.cl/cli-kit/doctor"
 
 	"github.com/letkode/db-anon-dump/internal/envfile"
 	"github.com/letkode/db-anon-dump/internal/msg"

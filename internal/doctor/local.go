@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	kit "github.com/letkode/go-cli-kit/doctor"
+	kit "go.letkode.cl/cli-kit/doctor"
 
 	"github.com/letkode/db-anon-dump/internal/config"
 	"github.com/letkode/db-anon-dump/internal/msg"

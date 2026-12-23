@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/letkode/go-cli-kit/i18n"
+	"go.letkode.cl/cli-kit/i18n"
 )
 
 func TestParity(t *testing.T) {

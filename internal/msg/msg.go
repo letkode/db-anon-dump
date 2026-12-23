@@ -2,8 +2,8 @@
 package msg
 
 import (
-	"github.com/letkode/go-cli-kit/i18n"
-	"github.com/letkode/go-cli-kit/userconfig"
+	"go.letkode.cl/cli-kit/i18n"
+	"go.letkode.cl/cli-kit/userconfig"
 )
 
 var tables = i18n.Tables{i18n.En: en, i18n.Es: es}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	kit "github.com/letkode/go-cli-kit/doctor"
+	kit "go.letkode.cl/cli-kit/doctor"
 
 	"github.com/letkode/db-anon-dump/internal/config"
 )

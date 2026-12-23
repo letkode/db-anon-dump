@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	kit "github.com/letkode/go-cli-kit/update"
+	kit "go.letkode.cl/cli-kit/update"
 
 	"github.com/letkode/db-anon-dump/internal/msg"
 )

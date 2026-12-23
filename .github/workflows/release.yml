@@ -24,7 +24,7 @@ jobs:
       - name: Sign SHA256SUMS
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: go run github.com/letkode/go-cli-kit/cmd/relsign sign -pub internal/update/release.pub "${{ github.ref_name }}" dist/SHA256SUMS dist/SHA256SUMS.sig
+        run: go run go.letkode.cl/cli-kit/cmd/relsign sign -pub internal/update/release.pub "${{ github.ref_name }}" dist/SHA256SUMS dist/SHA256SUMS.sig
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	kit "github.com/letkode/go-cli-kit/doctor"
+	kit "go.letkode.cl/cli-kit/doctor"
 )
 
 const GB = 1 << 30

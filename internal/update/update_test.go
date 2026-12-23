@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	kit "github.com/letkode/go-cli-kit/update"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 const asset = "dbanondump-linux-amd64"

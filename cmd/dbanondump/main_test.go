@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/go-cli-kit/i18n"
+	"go.letkode.cl/cli-kit/i18n"
 
 	"github.com/letkode/db-anon-dump/internal/doctor"
 	"github.com/letkode/db-anon-dump/internal/msg"

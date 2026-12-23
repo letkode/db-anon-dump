@@ -26,7 +26,7 @@ import (
 	"github.com/letkode/db-anon-dump/internal/scaffold"
 	"github.com/letkode/db-anon-dump/internal/setup"
 	"github.com/letkode/db-anon-dump/internal/update"
-	kitdoctor "github.com/letkode/go-cli-kit/doctor"
+	kitdoctor "go.letkode.cl/cli-kit/doctor"
 	"golang.org/x/term"
 )
 
