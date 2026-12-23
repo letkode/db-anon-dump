@@ -1,6 +1,6 @@
 package msg
 
-var en = map[string]string{
+var enCmd = map[string]string{
 	"setup.saved":                         "Language saved: %s (%s)",
 	"setup.unsupported":                   "unsupported language %q (use en or es)",
 	"setup.no_terminal":                   "No terminal, so nothing was changed. Choose the language with: dbanondump setup --lang en|es",

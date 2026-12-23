@@ -1,6 +1,6 @@
 package msg
 
-var es = map[string]string{
+var esCmd = map[string]string{
 	"setup.saved":                         "Idioma guardado: %s (%s)",
 	"setup.unsupported":                   "idioma no admitido %q (use en o es)",
 	"setup.no_terminal":                   "No hay terminal, así que no se cambió nada. Elija el idioma con: dbanondump setup --lang en|es",
