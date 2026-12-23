@@ -3,6 +3,7 @@
 package doctor
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"os"
@@ -27,7 +28,14 @@ func DefaultDeps() Deps {
 	return Deps{
 		Getenv: os.Getenv,
 		Run: func(ctx context.Context, name string, args ...string) ([]byte, error) {
-			return exec.CommandContext(ctx, name, args...).CombinedOutput()
+			var stderr bytes.Buffer
+			cmd := exec.CommandContext(ctx, name, args...)
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
+			if err != nil { // the error text is what explains the failure
+				out = append(out, stderr.Bytes()...)
+			}
+			return out, err
 		},
 		FreeBytes: freeBytes,
 		LoadEnv:   envfile.Apply,
