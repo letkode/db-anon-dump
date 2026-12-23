@@ -15,6 +15,8 @@ type fakeRows struct {
 	match string
 	cols  []string
 	rows  [][]driver.Value
+	fail  error // the query itself fails with this
+	after error // reading the rows fails with this once they are over
 }
 
 type fakeDriver struct{ answers []fakeRows }
@@ -47,6 +49,9 @@ func (s *fakeStmt) Exec([]driver.Value) (driver.Result, error) { return nil, err
 func (s *fakeStmt) Query([]driver.Value) (driver.Rows, error) {
 	for _, a := range s.d.answers {
 		if strings.Contains(s.q, a.match) {
+			if a.fail != nil {
+				return nil, a.fail
+			}
 			return &rowSet{a, 0}, nil
 		}
 	}
@@ -62,6 +67,9 @@ func (r *rowSet) Columns() []string { return r.cols }
 func (r *rowSet) Close() error      { return nil }
 func (r *rowSet) Next(dest []driver.Value) error {
 	if r.i >= len(r.rows) {
+		if r.after != nil {
+			return r.after
+		}
 		return io.EOF
 	}
 	copy(dest, r.rows[r.i])
@@ -90,3 +98,6 @@ func columnsAnswer(pairs ...string) fakeRows {
 func oneValue(match, value string) fakeRows {
 	return fakeRows{match: match, cols: []string{"v"}, rows: [][]driver.Value{{value}}}
 }
+
+// failing makes the queries that contain match fail with err.
+func failing(match string, err error) fakeRows { return fakeRows{match: match, fail: err} }

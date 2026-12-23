@@ -114,9 +114,9 @@ func checkSource(ctx context.Context, cfg *config.Config, open func(driver, dsn 
 	}
 	switch d.Name() {
 	case "mysql", "mariadb":
-		checkMysqlPrivilege(ctx, d, db, image, r)
+		checkMysqlPrivilege(ctx, d, db, image, password, r)
 	case "postgres":
-		checkPostgresVersion(ctx, db, image, r)
+		checkPostgresVersion(ctx, db, image, password, r)
 	}
 }
 
@@ -139,10 +139,10 @@ func checkColumns(ctx context.Context, cfg *config.Config, d engine.Dialect, db 
 	}
 }
 
-func checkMysqlPrivilege(ctx context.Context, d engine.Dialect, db *sql.DB, image string, r *kit.Report) {
+func checkMysqlPrivilege(ctx context.Context, d engine.Dialect, db *sql.DB, image, password string, r *kit.Report) {
 	rows, err := db.QueryContext(ctx, "SHOW GRANTS FOR CURRENT_USER")
 	if err != nil {
-		finding(r, kit.StatusWarn, "privilege", msg.T("doctor.privilege.unreadable"), err.Error(), "")
+		finding(r, kit.StatusWarn, "privilege", msg.T("doctor.privilege.unreadable"), mask(err.Error(), password), "")
 		return
 	}
 	defer rows.Close()
@@ -153,24 +153,37 @@ func checkMysqlPrivilege(ctx context.Context, d engine.Dialect, db *sql.DB, imag
 			grants = append(grants, g)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		finding(r, kit.StatusWarn, "privilege", msg.T("doctor.privilege.unreadable"), mask(err.Error(), password), "")
+		return
+	}
 	switch {
 	case mysqlPrivilege(grants):
 		finding(r, kit.StatusOK, "privilege", msg.T("doctor.privilege.ok"), "", "")
 	case image == d.DefaultImage():
 		finding(r, kit.StatusOK, "privilege", msg.T("doctor.privilege.default", image), "", "")
 	default:
-		finding(r, kit.StatusWarn, "privilege", msg.T("doctor.privilege.warn"), msg.T("doctor.privilege.warn.cause", image), msg.T("doctor.privilege.warn.fix", d.DefaultImage()))
+		finding(r, kit.StatusWarn, "privilege", msg.T("doctor.privilege.warn"), msg.T(causeKey(d), image), msg.T("doctor.privilege.warn.fix", d.DefaultImage()))
 	}
 }
 
-func checkPostgresVersion(ctx context.Context, db *sql.DB, image string, r *kit.Report) {
+// causeKey is the text that explains why RELOAD may be needed, for the dump tool of the engine.
+func causeKey(d engine.Dialect) string {
+	if d.Name() == "mariadb" {
+		return "doctor.privilege.warn.cause.mariadb"
+	}
+	return "doctor.privilege.warn.cause"
+}
+
+func checkPostgresVersion(ctx context.Context, db *sql.DB, image, password string, r *kit.Report) {
 	var raw string
 	if err := db.QueryRowContext(ctx, "SHOW server_version_num").Scan(&raw); err != nil {
-		finding(r, kit.StatusWarn, "pg-version", msg.T("doctor.pg.unreadable"), err.Error(), "")
+		finding(r, kit.StatusWarn, "pg-version", msg.T("doctor.pg.unreadable"), mask(err.Error(), password), "")
 		return
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil {
+		finding(r, kit.StatusWarn, "pg-version", msg.T("doctor.pg.unparsable", raw), "", "")
 		return
 	}
 	server := n / 10000

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
@@ -20,9 +21,17 @@ const (
 	errorFree = 1 << 30
 )
 
+// dockerTimeout bounds "docker info", which hangs when the daemon is stuck.
+const dockerTimeout = 15 * time.Second
+
+// remoteDocker reports whether DOCKER_HOST points to another machine.
+func remoteDocker(host string) bool { return host != "" && !strings.HasPrefix(host, "unix://") }
+
 func gb(b uint64) string { return msg.T("doctor.gb", float64(b)/(1<<30)) }
 
 func checkDocker(ctx context.Context, d Deps, r *kit.Report) {
+	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
+	defer cancel()
 	out, err := d.Run(ctx, "docker", "info", "--format", "{{.DockerRootDir}}")
 	text := strings.TrimSpace(string(out))
 	switch {
@@ -37,8 +46,8 @@ func checkDocker(ctx context.Context, d Deps, r *kit.Report) {
 		return
 	}
 	finding(r, kit.StatusOK, "docker", msg.T("doctor.docker.ok"), "", "")
-	if text == "" {
-		return
+	if text == "" || remoteDocker(d.Getenv("DOCKER_HOST")) {
+		return // a remote daemon keeps its data on another machine: this one's disk says nothing
 	}
 	free, err := d.FreeBytes(text)
 	switch {
@@ -70,8 +79,10 @@ func checkProject(o Options, r *kit.Report) *config.Config {
 	for _, e := range problems {
 		finding(r, kit.StatusError, "project", e.Error(), "", msg.T("doctor.project.validate.fix"))
 	}
-	for _, w := range cfg.Warnings() {
-		finding(r, kit.StatusWarn, "project", w, "", "")
+	if len(cfg.Rules) > 0 { // with no rule, the finding below already says it
+		for _, w := range cfg.Warnings() {
+			finding(r, kit.StatusWarn, "project", w, "", "")
+		}
 	}
 	allSchema := false
 	for _, s := range cfg.Tables.SchemaOnly {
