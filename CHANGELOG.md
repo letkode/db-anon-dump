@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 - `setup` exits with 3 when it cannot write `config.toml`, and with 2 when no terminal is available and `--lang` is
   missing (it used to exit with 0).
 - The module is named `go.letkode.cl/dbanondump`.
+- Documentation in English and Spanish: `README.md` / `README.es.md` and `docs/en/USAGE.md` / `docs/es/USO.md`, now
+  covering `setup`, `doctor` and `update`. The guide moved from `docs/USO.md`.
 - The release workflow runs the tests first and signs `SHA256SUMS`.
 
 ## [0.4.1] - 2026-12-21

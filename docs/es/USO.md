@@ -1,6 +1,8 @@
 # Guía de uso de dbanondump
 
-Esta guía explica cómo descargar, configurar y usar `dbanondump` de principio a fin. El [README](../README.md)
+> Español · [English](../en/USAGE.md)
+
+Esta guía explica cómo descargar, configurar y usar `dbanondump` de principio a fin. El [README](../../README.es.md)
 es un resumen; aquí está el detalle.
 
 ## Índice
@@ -60,9 +62,7 @@ cambie el esquema y revisa la lista antes de compartir un dump.
 - **Docker** instalado y funcionando. Es lo único que necesitas; no hace falta Go.
 - Una cuenta **de solo lectura** en la base de origen (idealmente en una réplica). En MySQL/MariaDB, `mysqldump`
   con `--single-transaction` puede pedir el privilegio global **`RELOAD`** (o `FLUSH_TABLES`) además de `SELECT`;
-  si la cuenta no lo tiene, la extracción falla con `Access denied ... RELOAD or FLUSH_TABLES` (ver la sección 18). En MySQL/MariaDB, `mysqldump`
-  con `--single-transaction` puede pedir el privilegio global **`RELOAD`** (o `FLUSH_TABLES`) además de `SELECT`;
-  si no lo tiene la cuenta, la extracción falla con `Access denied ... RELOAD or FLUSH_TABLES` (ver la sección 18).
+  si la cuenta no lo tiene, la extracción falla con `Access denied ... RELOAD or FLUSH_TABLES` (ver la sección 18).
 - Motores soportados: MySQL, MariaDB y PostgreSQL.
 
 **Descarga.** Cada versión se publica en
@@ -107,12 +107,16 @@ ahí, haz primero un `check` pequeño. Un binario de otra arquitectura falla de 
 del contenedor temporal (`temp.image`) debe existir para tu arquitectura: las oficiales de MySQL 8.x, MariaDB y
 PostgreSQL la tienen para arm64 y amd64, pero versiones antiguas (por ejemplo MySQL 5.7) no tienen arm64.
 
+**Actualizar.** Desde la versión 0.5.0, `dbanondump update` instala la última versión firmada (sección 9). Las versiones
+anteriores no traen ese comando: instala la 0.5.0 a mano una vez, como arriba.
+
 **Compilar desde el código** (solo si lo necesitas): `make build` deja los tres binarios en `dist/`. Solo
 vuelves a compilar si cambia el código; cambiar los YAML nunca lo requiere.
 
 ## 3. Primeros pasos
 
 ```bash
+dbanondump setup                       # elige tu idioma (una sola vez; ver la sección 9)
 dbanondump init dump/                  # crea config.yaml, columns.yaml, functions.yaml y .env
 $EDITOR dump/config.yaml               # motor, host, usuario (solo lectura), base, imagen temporal
 $EDITOR dump/.env                      # la clave: DBANONDUMP_SOURCE_PASSWORD='...'
@@ -123,7 +127,7 @@ dbanondump check -c dump/config.yaml   # comprueba los patrones contra la estruc
 dbanondump run   -c dump/config.yaml   # extrae, anonimiza y escribe el dump
 ```
 
-`init` se niega a tocar nada si alguno de los cuatro archivos ya existe (no deja archivos a medias).
+`init` escribe las plantillas en tu idioma (inglés o español, ver `setup` en la sección 9). `init` se niega a tocar nada si alguno de los cuatro archivos ya existe (no deja archivos a medias).
 `--force` los sobrescribe todos. Las plantillas van embebidas en el binario, así que `init` funciona en
 cualquier servidor sin copiar nada más.
 
@@ -300,6 +304,9 @@ El archivo es opcional: si tus patrones no llaman funciones propias, déjalo vac
 | `validate` | Lint offline de los archivos. Sin Docker ni base de datos. |
 | `check` | Valida contra la **estructura** real y audita las columnas sin patrón. No carga datos ni escribe el dump. |
 | `run` | Extrae, anonimiza, verifica y escribe el dump. |
+| `doctor` | Revisa Docker, los archivos del proyecto y el origen (solo lectura) y explica cómo arreglar cada problema. |
+| `update` | Instala la última versión firmada. |
+| `setup` | Elige el idioma (inglés o español) y lo guarda en tu `config.toml` personal. |
 | `version` | Muestra la versión. |
 
 **Opciones comunes**
@@ -347,10 +354,77 @@ dbanondump run -o /tmp/dev.sql.gz --parallel 8
 dbanondump check --strict                         # código 3 si hay columnas personales sin patrón
 ```
 
+### `setup`: el idioma
+
+`dbanondump` habla inglés y español: mensajes, ayuda, logs de ejecución y las plantillas de `init`. Los comandos,
+las opciones, las claves de los YAML y los códigos de salida no se traducen, y los errores que vienen de la base de
+datos, de Docker o de Go se muestran tal como llegan.
+
+El idioma se decide en este orden (gana el primero que exista):
+
+1. la variable `DBANONDUMP_LANG` (`en` o `es`);
+2. `[ui] language` en tu `config.toml` personal;
+3. el idioma del sistema;
+4. inglés.
+
+`dbanondump setup` pregunta el idioma y lo guarda en `~/.config/dbanondump/config.toml` (en Windows,
+`%APPDATA%\dbanondump\config.toml`; se cambia con `DBANONDUMP_USER_CONFIG`):
+
+```toml
+[ui]
+language = "es"
+```
+
+| Opción | Efecto |
+|---|---|
+| `--lang en\|es` | Guarda ese idioma sin preguntar. |
+
+Sin terminal y sin `--lang`, `setup` no espera nada: dice qué falta por el error estándar y sale con código 2. Si no
+puede escribir el archivo, sale con 3. El resto de tu `config.toml` se conserva.
+
+### `doctor`: qué falla y cómo arreglarlo
+
+`doctor` revisa en un solo paso lo que suele fallar y, para cada problema, dice la causa y cómo arreglarlo. No cambia
+nada.
+
+- Docker: que esté instalado y responda, y que haya espacio libre para el contenedor temporal.
+- El proyecto: `config.yaml`, `columns.yaml` y `functions.yaml`, y que la clave del origen esté definida.
+- El origen, **solo lectura**: la conexión, las tablas, que las columnas de `columns.yaml` existan, el privilegio
+  `RELOAD` en MySQL y MariaDB, y la versión del servidor en PostgreSQL.
+
+La clave del origen nunca aparece en la salida, ni en texto ni en JSON.
+
+| Opción | Efecto |
+|---|---|
+| `-c, --config FILE` | `config.yaml` (por defecto `./config.yaml`). |
+| `--offline` | Salta todo lo que toca la base de origen. |
+| `--json` | Escribe los resultados en JSON. |
+
+Sale con código 6 si hay algún error (las advertencias no cuentan).
+
+### `update`: actualizar el programa
+
+```bash
+dbanondump update --check    # solo dice si hay una versión más nueva
+dbanondump update            # instala la última versión
+```
+
+`update` descarga la última release de GitHub y, **antes de instalarla**, verifica la firma de `SHA256SUMS` con una
+clave pública que va dentro del programa y la suma del binario. Si algo no coincide, no instala nada. Si no puedes
+escribir en la carpeta del programa, mueve el binario a una carpeta tuya (por ejemplo `~/.local/bin`) o ejecuta el
+comando con `sudo`.
+
+| Opción | Efecto |
+|---|---|
+| `--check` | Solo informa si hay una versión más nueva. |
+| `--force` | Instala la última aunque no sea más nueva (necesario en una compilación de desarrollo). |
+
+Sale con código 8 si la actualización falla. Las releases se firman desde la 0.5.0.
+
 ## 10. Qué se ve en pantalla: progreso y `--verbose`
 
 Los pasos largos dicen qué están haciendo, para distinguir "trabajando" de "atascado". Todo lo que sale por
-pantalla también queda en el [log](#13-logs-de-ejecución).
+pantalla también queda en el [log](#14-logs-de-ejecución).
 
 ```
 [dbanondump] starting temporary mysql (mysql:8.4)
@@ -410,9 +484,6 @@ audit:
 
 - Si pones `audit:` con solo `names`, no se audita por tipo (y al revés).
 - Los nombres de columna pueden llevar espacios o acentos (`"Apellido Paterno"`): en `columns.yaml` van entre
-  comillas como clave, y en el patrón se citan con el identificador del motor (comillas invertidas en MySQL,
-  comillas dobles en PostgreSQL). `check --suggest` ya lo hace por ti.
-- Los nombres de columna pueden llevar espacios o acentos (`"Apellido Paterno"`): en `columns.yaml` van entre
   comillas como clave, y en el patrón se citan con el identificador del motor (`` `Apellido Paterno` `` en MySQL,
   `"Apellido Paterno"` en PostgreSQL). `check --suggest` ya lo hace por ti.
 - La auditoría es una **ayuda, no una lista definitiva**: no detecta columnas cuyo nombre no coincide (por
@@ -444,7 +515,6 @@ Con muchas columnas marcadas, escribirlas a mano es tedioso. `check --suggest` g
 - Texto libre, JSON, columnas que no son texto y nombres ambiguos (`name`) llevan la nota **`decide`**: no hay
   una sugerencia automática segura.
 - Una tabla sin columna `id` no recibe patrones basados en `id`.
-- Las columnas de tablas `schema_only` no se listan ni se sugieren (no tienen datos).
 - Las columnas de tablas `schema_only` no se listan ni se sugieren (no tienen datos).
 - Si el archivo ya existía, se sobrescribe: **renómbralo o cópialo antes de volver a ejecutarlo**.
 
@@ -588,8 +658,11 @@ El dump no incluye funciones ni triggers. Está anonimizado pero sigue siendo **
 | `2` | Uso incorrecto o archivo inválido (incluye clave que falta) |
 | `3` | Problema de config o pre-vuelo, `--strict`, o `columns.yaml` vacío en `run` sin `--allow-empty` |
 | `5` | Falló una sentencia de anonimización |
-| `6` | Falló una verificación (¿un patrón no determinista?) |
+| `6` | Falló una verificación (¿un patrón no determinista?), o `doctor` encontró un error |
 | `7` | Falló la extracción o la importación |
+| `8` | Falló `update` |
+
+`setup` usa `2` (opción inválida, o sin terminal y sin `--lang`) y `3` (no puede escribir `config.toml`).
 
 ## 17. Notas por motor
 
@@ -614,9 +687,6 @@ El dump no incluye funciones ni triggers. Está anonimizado pero sigue siendo **
 | `mysqldump: Couldn't execute 'FLUSH TABLES': Access denied ... RELOAD or FLUSH_TABLES` | La cuenta del origen no tiene un privilegio **global**: tener `ALL` sobre la base no basta. Dale `RELOAD` (o `FLUSH_TABLES`): `GRANT RELOAD ON *.* TO 'usuario'@'%';`, o usa otra cuenta para extraer. |
 | `WARNING: schema_only "x" matches no extracted table` | Ese nombre o glob no coincide con ninguna tabla extraída: un typo, o la tabla está excluida o fuera de `include`. Revisa los nombres reales de las tablas. |
 | La fase **structure** es lenta aunque el origen responde rápido | Casi todo el tiempo lo gasta el MySQL temporal aplicando los `CREATE TABLE`. Prueba `temp.tmpfs: true` (en una base de 262 tablas bajó esa fase de ~10 s a ~3 s). |
-| `mysqldump: Couldn't execute 'FLUSH TABLES': Access denied ... RELOAD or FLUSH_TABLES` | La cuenta del origen no tiene un privilegio **global**: tener `ALL` sobre la base no basta. Dale `RELOAD` (o `FLUSH_TABLES`), por ejemplo `GRANT RELOAD ON *.* TO 'usuario'@'%';`, o usa otra cuenta para extraer. |
-| `WARNING: schema_only "x" matches no extracted table` | Ese nombre o glob no coincide con ninguna tabla extraída: un typo, o la tabla está excluida o fuera de `include`. Revisa los nombres reales. |
-| La fase **structure** es lenta aunque el origen responde rápido | Casi todo el tiempo lo gasta el MySQL temporal aplicando los `CREATE TABLE`. Prueba `temp.tmpfs: true` (en una base de 262 tablas esa fase bajó de ~10 s a ~3 s). |
 | Quedó un contenedor `dbanondump-...` activo | Si usaste `--keep-container` o cortaste el proceso a la fuerza: `docker rm -f -v <nombre>`. |
 
 El log (`logs/`) tiene el detalle de cada ejecución, incluidos los tiempos por fase.
