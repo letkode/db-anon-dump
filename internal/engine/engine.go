@@ -4,9 +4,10 @@
 package engine
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
+
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 // Column is one column of an extracted table, as read from the temporary database.
@@ -82,11 +83,11 @@ func Get(name string) (Dialect, error) {
 	case "postgres", "postgresql":
 		return Postgres{}, nil
 	case "sqlserver", "mssql", "oracle":
-		return nil, fmt.Errorf("engine %q is planned but not implemented yet: it has no mysqldump/pg_dump equivalent, so it needs a native exporter (see README, Roadmap)", name)
+		return nil, msg.Err("engine.planned", name)
 	case "":
-		return nil, fmt.Errorf("engine is not set (supported: %s)", strings.Join(Names(), ", "))
+		return nil, msg.Err("engine.unset", strings.Join(Names(), ", "))
 	default:
-		return nil, fmt.Errorf("unknown engine %q (supported: %s)", name, strings.Join(Names(), ", "))
+		return nil, msg.Err("engine.unknown", name, strings.Join(Names(), ", "))
 	}
 }
 

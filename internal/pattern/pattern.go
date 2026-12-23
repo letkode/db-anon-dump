@@ -6,8 +6,9 @@
 package pattern
 
 import (
-	"fmt"
 	"strings"
+
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 // Kind tells the planner how to treat the result.
@@ -51,7 +52,7 @@ func Parse(p string, quote func(string) string) (Result, error) {
 				}
 				inExpr, depth, quoteCh = true, 1, 0
 			case '}':
-				return Result{}, fmt.Errorf("unmatched '}' at position %d", i+1)
+				return Result{}, msg.Err("pattern.unmatched_close", i+1)
 			default:
 				buf.WriteRune(ch)
 			}
@@ -79,7 +80,7 @@ func Parse(p string, quote func(string) string) (Result, error) {
 			if depth == 0 {
 				e := strings.TrimSpace(buf.String())
 				if e == "" {
-					return Result{}, fmt.Errorf("empty expression '{}' at position %d", i+1)
+					return Result{}, msg.Err("pattern.empty_expr", i+1)
 				}
 				parts = append(parts, part{e, true})
 				buf.Reset()
@@ -93,15 +94,15 @@ func Parse(p string, quote func(string) string) (Result, error) {
 	}
 	if inExpr {
 		if quoteCh != 0 {
-			return Result{}, fmt.Errorf("unterminated string inside '{...}'")
+			return Result{}, msg.Err("pattern.unterminated_string")
 		}
-		return Result{}, fmt.Errorf("unclosed '{'")
+		return Result{}, msg.Err("pattern.unclosed")
 	}
 	if buf.Len() > 0 {
 		parts = append(parts, part{buf.String(), false})
 	}
 	if len(parts) == 0 {
-		return Result{}, fmt.Errorf("empty pattern")
+		return Result{}, msg.Err("pattern.empty")
 	}
 	if len(parts) == 1 {
 		if !parts[0].expr {

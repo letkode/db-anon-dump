@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/plan"
 )
 
@@ -66,15 +67,7 @@ func Render(d engine.Dialect, auditNote string, cols []plan.AuditCol) string {
 
 func render(d engine.Dialect, auditNote string, entries []Entry) string {
 	var sb strings.Builder
-	sb.WriteString(`## columns.suggested.yaml -- written by ` + "`dbanondump check --suggest`" + `.
-## EVERY line below is commented out: nothing is anonymised until you decide.
-##   1. Read each column. Uncomment (remove the leading "# ") the ones you want and fix the pattern.
-##   2. Rename this file to columns.yaml, or copy the lines you want into the one you already have.
-##   3. Run: dbanondump validate -c config.yaml  and  dbanondump check -c config.yaml
-## The suggestions come only from the column NAME and TYPE. They are a starting point, not a review:
-## a "decide" note means there is no safe automatic suggestion (free text, JSON, or an ambiguous name).
-## {KEEP} would leave the real data in the dump; use it only for columns you have checked.
-`)
+	sb.WriteString(msg.T("suggest.header"))
 	if auditNote != "" {
 		sb.WriteString("## " + auditNote + "\n")
 	}
@@ -117,7 +110,7 @@ func suggestion(d engine.Dialect, c plan.AuditCol) (pattern, note string) {
 		note += fmt.Sprintf("(%d)", c.CharMax)
 	}
 	if d.IsFreeText(typ) {
-		return "{NULL}", note + ": decide. {NULL} drops the content, {KEEP} leaves it, or mask only e-mails/phones inside it"
+		return "{NULL}", note + msg.T("suggest.note.free_text")
 	}
 	k := classify(c.Column)
 	col := c.Column // how the pattern refers to the column: quoted when the name is not a plain identifier
@@ -126,22 +119,22 @@ func suggestion(d engine.Dialect, c plan.AuditCol) (pattern, note string) {
 	}
 	if k == kBirth && (typ == "date" || strings.HasPrefix(typ, "timestamp") || typ == "datetime") {
 		if d.Name() == "postgres" {
-			return fmt.Sprintf("{DATE_TRUNC('year', %s)::date}", col), note + ": keeps the year, hides the day"
+			return fmt.Sprintf("{DATE_TRUNC('year', %s)::date}", col), note + msg.T("suggest.note.birth")
 		}
-		return fmt.Sprintf("{MAKEDATE(YEAR(%s), 1)}", col), note + ": keeps the year, hides the day"
+		return fmt.Sprintf("{MAKEDATE(YEAR(%s), 1)}", col), note + msg.T("suggest.note.birth")
 	}
 	if !text {
-		return "{KEEP}", note + ": not text, so probably a flag or a number: decide"
+		return "{KEEP}", note + msg.T("suggest.note.not_text")
 	}
 	// Every pattern is checked after the UPDATE by evaluating it again on the new row, so it must give the same
 	// value the second time: it may use `id` (never anonymised) but not hash or alter its own column.
 	switch k {
 	case kSecret, kEmail, kPhone, kID, kFirst, kLast, kAddress, kIP, kURL:
 		if !c.HasID {
-			return "{NULL}", note + ": the table has no `id` column to build a stable value from: decide"
+			return "{NULL}", note + msg.T("suggest.note.no_id")
 		}
 	default:
-		return "{KEEP}", note + ": decide. Name or free text; use a pattern if it identifies a person"
+		return "{KEEP}", note + msg.T("suggest.note.name")
 	}
 	// CONCAT(id, '') makes the id text: PostgreSQL's md5() does not accept an integer, MySQL's does not mind.
 	// A short column cannot take a long fake value: a prefix of the hash of the id always fits
@@ -150,21 +143,21 @@ func suggestion(d engine.Dialect, c plan.AuditCol) (pattern, note string) {
 			return "", "", false
 		}
 		if c.CharMax < 1 {
-			return "{NULL}", note + ": decide", true
+			return "{NULL}", note + msg.T("suggest.note.decide"), true
 		}
-		return fmt.Sprintf("{LEFT(MD5(CONCAT(id, '')), %d)}", c.CharMax), note + ": column too short for a readable value, so a hash prefix", true
+		return fmt.Sprintf("{LEFT(MD5(CONCAT(id, '')), %d)}", c.CharMax), note + msg.T("suggest.note.short"), true
 	}
 	switch k {
 	case kSecret:
 		if p, n, ok := short(32); ok {
 			return p, n
 		}
-		return "{MD5(CONCAT(id, ''))}", note + ": irreversible and unique (built from the id, so the check can repeat it)"
+		return "{MD5(CONCAT(id, ''))}", note + msg.T("suggest.note.secret")
 	case kIP:
 		if p, n, ok := short(11); ok {
 			return p, n
 		}
-		return "192.0.2.{(id % 254) + 1}", note + ": TEST-NET-1, a documentation-only range"
+		return "192.0.2.{(id % 254) + 1}", note + msg.T("suggest.note.ip")
 	case kURL:
 		if p, n, ok := short(32); ok {
 			return p, n
@@ -181,12 +174,12 @@ func suggestion(d engine.Dialect, c plan.AuditCol) (pattern, note string) {
 		if p, n, ok := short(13); ok {
 			return p, n
 		}
-		return "+56900{(id % 1000000) + 1000000}", note + ": fake mobile number"
+		return "+56900{(id % 1000000) + 1000000}", note + msg.T("suggest.note.phone")
 	case kID:
 		if p, n, ok := short(13); ok {
 			return p, n
 		}
-		return "ID-{id}", note + ": fake identifier"
+		return "ID-{id}", note + msg.T("suggest.note.id")
 	case kFirst:
 		if p, n, ok := short(16); ok {
 			return p, n
@@ -203,5 +196,5 @@ func suggestion(d engine.Dialect, c plan.AuditCol) (pattern, note string) {
 		}
 		return "Direccion {id}", note
 	}
-	return "{KEEP}", note + ": decide"
+	return "{KEEP}", note + msg.T("suggest.note.decide")
 }

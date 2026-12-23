@@ -2,10 +2,10 @@
 package scaffold
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/templates"
 )
 
@@ -21,7 +21,7 @@ func Write(dir string, force bool) ([]string, error) {
 			}
 		}
 		if len(existing) > 0 {
-			return nil, fmt.Errorf("%v already exist in %s (use --force to overwrite)", existing, dir)
+			return nil, msg.Err("scaffold.exist", existing, dir)
 		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

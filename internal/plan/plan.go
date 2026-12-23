@@ -8,6 +8,7 @@ import (
 
 	"go.letkode.cl/dbanondump/internal/config"
 	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/pattern"
 )
 
@@ -75,7 +76,7 @@ func Build(d engine.Dialect, aud *config.AuditMatcher, order []string, meta map[
 		sort.Strings(cnames)
 		for _, c := range cnames {
 			if !have[c] && !rules[t][c].Optional {
-				errs = append(errs, fmt.Errorf("columns.%s.%s: the column does not exist in the database (mark it `optional: true` if it only exists in some environments)", t, c))
+				errs = append(errs, msg.Err("plan.column_missing", t, c))
 			}
 		}
 	}
@@ -102,7 +103,7 @@ func Build(d engine.Dialect, aud *config.AuditMatcher, order []string, meta map[
 			}
 			res, err := pattern.Parse(rule.Pattern, d.QuoteString)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("columns.%s.%s: %v", t, col.Name, err))
+				errs = append(errs, msg.Err("plan.column_err", t, col.Name, err))
 				continue
 			}
 			if res.Kind == pattern.Keep {
@@ -121,7 +122,7 @@ func Build(d engine.Dialect, aud *config.AuditMatcher, order []string, meta map[
 			tp.Sets = append(tp.Sets, Set{Column: col.Name, Expr: expr, MaxLen: col.CharMax, Pattern: rule.Pattern})
 			if col.Unique && d.IsString(col.DataType) {
 				if !hasID {
-					errs = append(errs, fmt.Errorf("columns.%s.%s: the column is UNIQUE and the table has no `id` column to park values with", t, col.Name))
+					errs = append(errs, msg.Err("plan.unique_no_id", t, col.Name))
 				} else {
 					tp.Parks = append(tp.Parks, col.Name)
 				}
