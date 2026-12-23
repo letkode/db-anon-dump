@@ -7,7 +7,7 @@ logs/
 /config.yaml
 /columns.yaml
 /functions.yaml
-# secrets: never commit a real .env, .env.local, .env.<env>... (the template is templates/.env.dist)
+# secrets: never commit a real .env, .env.local, .env.<env>... (the template is templates/en/.env.dist or templates/es/.env.dist)
 .env
 .env.*
 !.env.dist

@@ -2,14 +2,34 @@ package templates
 
 import (
 	"io/fs"
-	"regexp"
 	"strings"
 	"testing"
 
 	"go.letkode.cl/cli-kit/i18n"
 )
 
-var inlineComment = regexp.MustCompile(`\s+#.*$`)
+// stripComment removes a trailing comment: a "#" outside quotes, after a space.
+func stripComment(line string) string {
+	var quote rune
+	escaped := false
+	for i, r := range line {
+		switch {
+		case escaped:
+			escaped = false
+		case quote == '"' && r == '\\':
+			escaped = true
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '#' && i > 0 && (line[i-1] == ' ' || line[i-1] == '\t'):
+			return strings.TrimRight(line[:i], " \t")
+		}
+	}
+	return line
+}
 
 // code is the file without comments: what the program reads.
 func code(t *testing.T, fsys fs.FS, name string) string {
@@ -23,9 +43,23 @@ func code(t *testing.T, fsys fs.FS, name string) string {
 		if strings.HasPrefix(strings.TrimSpace(line), "#") {
 			continue
 		}
-		out = append(out, inlineComment.ReplaceAllString(line, ""))
+		out = append(out, stripComment(line))
 	}
 	return strings.Join(out, "\n")
+}
+
+// A "#" inside quotes is a value, not a comment: a difference there is a difference in the code.
+func TestStripCommentKeepsQuotedHash(t *testing.T) {
+	for in, want := range map[string]string{
+		`a: 1   # note`:        `a: 1`,
+		`a: "x # y"  # note`:   `a: "x # y"`,
+		`a: 'x # y'`:           `a: 'x # y'`,
+		`a: "x \" # y" # note`: `a: "x \" # y"`,
+	} {
+		if got := stripComment(in); got != want {
+			t.Errorf("stripComment(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestBothLanguagesHaveTheSameCode(t *testing.T) {

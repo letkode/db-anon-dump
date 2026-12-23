@@ -28,6 +28,7 @@ type Options struct {
 	Terminal bool   // whether stdin is a terminal, so it can ask
 	In       io.Reader
 	Out      io.Writer
+	Err      io.Writer // where the guidance of a failed setup goes; Out when nil
 	Getenv   func(string) string
 }
 
@@ -46,7 +47,11 @@ func Run(o Options) error {
 		}
 		lang = l
 	case !o.Terminal:
-		if _, err := fmt.Fprintln(o.Out, msg.T("setup.no_terminal")); err != nil {
+		w := o.Err
+		if w == nil {
+			w = o.Out
+		}
+		if _, err := fmt.Fprintln(w, msg.T("setup.no_terminal")); err != nil {
 			return err
 		}
 		return ErrNoTerminal

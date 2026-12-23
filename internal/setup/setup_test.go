@@ -67,6 +67,18 @@ func TestSetupNoTerminal(t *testing.T) {
 	}
 }
 
+// The guidance of a failed setup is an error text, so it goes to Err and stdout stays clean.
+func TestSetupNoTerminalGuidanceGoesToErr(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "dbanondump", "config.toml")
+	var out, errOut bytes.Buffer
+	err := Run(Options{Out: &out, Err: &errOut, Getenv: func(k string) string {
+		return map[string]string{"DBANONDUMP_USER_CONFIG": path}[k]
+	}})
+	if !errors.Is(err, ErrNoTerminal) || out.Len() != 0 || !strings.Contains(errOut.String(), "--lang") {
+		t.Errorf("err %v, out %q, err output %q", err, out.String(), errOut.String())
+	}
+}
+
 func TestSetupKeepsOtherSettings(t *testing.T) {
 	_, saved, err := run(t, Options{Lang: "es"}, "# mine\n[keys]\nx = 1\n")
 	if err != nil || !strings.HasPrefix(saved, "# mine\n[keys]\nx = 1\n") || !strings.Contains(saved, `language = "es"`) {

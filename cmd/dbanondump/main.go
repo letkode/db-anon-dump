@@ -271,7 +271,7 @@ func runSetup(args []string) int {
 		}
 		return pipeline.ExitUsage
 	}
-	err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv})
+	err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv})
 	if err != nil && !errors.Is(err, setup.ErrNoTerminal) { // that one already printed what to do
 		logf("main.error", err)
 	}

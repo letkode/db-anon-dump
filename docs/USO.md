@@ -198,7 +198,7 @@ Una clave desconocida en `config.yaml` es un error: un typo no se ignora.
 ## 6. La clave y los archivos `.env`
 
 La clave del origen **no** va en `config.yaml`. `dbanondump` la lee de archivos `.env` en la misma carpeta
-que `config.yaml` (`init` crea el `.env` a partir de `templates/.env.dist`):
+que `config.yaml` (`init` crea el `.env` a partir de `templates/en/.env.dist` o `templates/es/.env.dist`):
 
 ```
 DBANONDUMP_SOURCE_PASSWORD='tu-clave'
