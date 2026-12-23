@@ -25,9 +25,9 @@ func (o *Options) every() time.Duration {
 }
 
 // vlogf logs only with --verbose.
-func (o *Options) vlogf(format string, a ...any) {
+func (o *Options) vlogf(key string, a ...any) {
 	if o.Verbose {
-		o.logf(format, a...)
+		o.logf(key, a...)
 	}
 }
 
@@ -59,17 +59,17 @@ func (o *Options) stream(d engine.Dialect, label string, total int, sizes map[st
 			done += sizes[prev]
 			prev = name
 			if all > 0 {
-				o.logf("  %s [%d/%d ~%d%%] %s", label, n, total, done*100/all, name)
+				o.logf("pipeline.log.step_pct", label, n, total, done*100/all, name)
 			} else {
-				o.logf("  %s [%d/%d] %s", label, n, total, name)
+				o.logf("pipeline.log.step", label, n, total, name)
 			}
 		},
 		OnTick: func(t tempdb.Tick) {
 			if t.N == 0 {
-				o.logf("  %s: working, no table yet (%s received, %s elapsed)", label, humanBytes(t.Bytes), runlog.Round(t.Elapsed))
+				o.logf("pipeline.log.no_table", label, humanBytes(t.Bytes), runlog.Round(t.Elapsed))
 				return
 			}
-			o.logf("  %s: still on %s (table %d/%d): %s in this table, %s received, %s elapsed",
+			o.logf("pipeline.log.still_on",
 				label, t.Table, t.N, total, runlog.Round(t.InTable), humanBytes(t.Bytes), runlog.Round(t.Elapsed))
 		},
 	}
@@ -131,9 +131,9 @@ func (o *Options) watchBytes(label string, total int64, n *atomic.Int64) (stop f
 			case <-t.C:
 				cur := n.Load()
 				if total > 0 {
-					o.logf("  %s: %s of %s (%d%%), %s elapsed", label, humanBytes(cur), humanBytes(total), cur*100/total, runlog.Round(time.Since(start)))
+					o.logf("pipeline.log.bytes_pct", label, humanBytes(cur), humanBytes(total), cur*100/total, runlog.Round(time.Since(start)))
 				} else {
-					o.logf("  %s: %s so far, %s elapsed", label, humanBytes(cur), runlog.Round(time.Since(start)))
+					o.logf("pipeline.log.bytes", label, humanBytes(cur), runlog.Round(time.Since(start)))
 				}
 			case <-done:
 				return

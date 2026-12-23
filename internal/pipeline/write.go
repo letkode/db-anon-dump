@@ -17,39 +17,39 @@ import (
 func writeColumns(o Options, path string, entries []suggest.Entry, check func(map[string]map[string]config.Rule) error) error {
 	info, err := os.Stat(path)
 	if err != nil {
-		return fail(ExitUsage, "cannot read %s: %v", path, err)
+		return fail(ExitUsage, "pipeline.read_failed", path, err)
 	}
 	old, err := os.ReadFile(path)
 	if err != nil {
-		return fail(ExitUsage, "cannot read %s: %v", path, err)
+		return fail(ExitUsage, "pipeline.read_failed", path, err)
 	}
 	out, added, pending, err := suggest.Merge(old, entries)
 	if err != nil {
-		return fail(ExitConfig, "%s: %v", path, err)
+		return fail(ExitConfig, "pipeline.path_err", path, err)
 	}
 	if bytes.Equal(out, old) {
-		o.logf("--write: nothing new for %s (%d column(s) still pending)", path, pending)
+		o.logf("pipeline.log.write_nothing", path, pending)
 		return nil
 	}
 	var rules map[string]map[string]config.Rule
 	if err := yaml.Unmarshal(out, &rules); err != nil {
-		return fail(ExitConfig, "%s: the merged file is not valid: %v", path, err)
+		return fail(ExitConfig, "pipeline.merged_invalid", path, err)
 	}
 	if err := check(rules); err != nil {
 		return err
 	}
 	bak, err := backup(path, old, info.Mode().Perm())
 	if err != nil {
-		return fail(ExitUsage, "cannot back up %s: %v", path, err)
+		return fail(ExitUsage, "pipeline.backup_failed", path, err)
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, out, info.Mode().Perm()); err != nil {
-		return fail(ExitUsage, "cannot write %s: %v", tmp, err)
+		return fail(ExitUsage, "pipeline.write_failed", tmp, err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		return fail(ExitUsage, "cannot write %s: %v", path, err)
+		return fail(ExitUsage, "pipeline.write_failed", path, err)
 	}
-	o.logf("--write: %d column(s) added to %s, %d pending at the end of the file (previous version: %s)", added, path, pending, bak)
+	o.logf("pipeline.log.write_done", added, path, pending, bak)
 	return nil
 }
 
