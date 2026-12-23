@@ -142,7 +142,8 @@ First release.
   `Release` workflow when a version tag is pushed.
 - CI: `go vet`, unit tests and end-to-end tests for MySQL, MariaDB and PostgreSQL.
 
-[Unreleased]: https://github.com/letkode/db-anon-dump/compare/0.4.1...HEAD
+[Unreleased]: https://github.com/letkode/db-anon-dump/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/letkode/db-anon-dump/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/letkode/db-anon-dump/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/letkode/db-anon-dump/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/letkode/db-anon-dump/compare/0.2.0...0.3.0
