@@ -182,3 +182,10 @@ func TestUnreadablePersonalConfigWarningUsesTheResolvedLanguage(t *testing.T) {
 		t.Errorf("stderr %q", stderr)
 	}
 }
+
+func TestLineLoggerWritesTheTextAsIs(t *testing.T) {
+	_, stderr := capture(t, func() { lineLogger(nil)("%s", "100% listo: %d") })
+	if stderr != "[dbanondump] 100% listo: %d\n" {
+		t.Errorf("stderr %q", stderr)
+	}
+}

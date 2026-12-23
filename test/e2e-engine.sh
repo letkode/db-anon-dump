@@ -15,6 +15,8 @@ ENGINE="${1:?usage: $0 <mysql|mariadb|postgres>}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="${DBANONDUMP_BIN:-$ROOT/dist/dbanondump-linux-amd64}"
 WORK="$(mktemp -d)"
+# the messages are asserted in English; the Spanish section overrides this on purpose
+export DBANONDUMP_LANG=en DBANONDUMP_USER_CONFIG="$WORK/none.toml"
 SRC="dbanondump-e2e-$ENGINE-$$"
 PW="fixturepw"
 FAILURES=0
@@ -301,6 +303,26 @@ grep -q '"check": "source"' "$WORK/last.log" && pass "the JSON has the source ch
 expect_exit "doctor fails with a wrong password" 6 env DBANONDUMP_SOURCE_PASSWORD=wrongpw-123 "$BIN" doctor -c "$WORK/main/config.yaml"
 grep -q 'wrongpw-123' "$WORK/last.log" && fail "the password is in the output of doctor" || pass "the password is not in the output of doctor"
 expect_exit "doctor --offline does not touch the source" 0 env DBANONDUMP_SOURCE_PASSWORD=wrongpw-123 "$BIN" doctor -c "$WORK/main/config.yaml" --offline
+
+say "[$ENGINE] Spanish: messages, run log, init"
+ES=(env DBANONDUMP_LANG=es DBANONDUMP_USER_CONFIG="$WORK/none.toml")
+expect_exit "validate in Spanish" 0 "${ES[@]}" "$BIN" validate -c "$WORK/main/config.yaml"
+grep -q 'es válido' "$WORK/last.log" && pass "validate answers in Spanish" || fail "validate did not answer in Spanish"
+expect_exit "check in Spanish" 0 "${ES[@]}" "$BIN" check -c "$WORK/main/config.yaml" --no-log
+grep -q 'solo verificación' "$WORK/last.log" && pass "check answers in Spanish" || fail "check did not answer in Spanish"
+expect_exit "an empty columns.yaml fails in Spanish with the same exit code" 3 "${ES[@]}" "$BIN" run -c "$WORK/sug/config.yaml" -o "$WORK/out-es-empty.sql" --no-log
+grep -q 'ninguna columna para anonimizar' "$WORK/last.log" && pass "the refusal is in Spanish" || fail "the refusal is not in Spanish"
+expect_exit "doctor in Spanish" 6 "${ES[@]}" env DBANONDUMP_SOURCE_PASSWORD=wrongpw-123 "$BIN" doctor -c "$WORK/main/config.yaml"
+grep -q 'Arreglo:' "$WORK/last.log" && pass "doctor answers in Spanish" || fail "doctor did not answer in Spanish"
+rm -rf "$WORK/logs-es"
+expect_exit "run with a log in Spanish" 0 "${ES[@]}" "$BIN" run -c "$WORK/main/config.yaml" -o "$WORK/out-es.sql" --log-dir "$WORK/logs-es"
+grep -q 'resultado: OK' "$WORK"/logs-es/run-*.log && pass "the run log is in Spanish" || fail "the run log is not in Spanish"
+for L in en es; do
+    expect_exit "init in $L" 0 env DBANONDUMP_LANG=$L DBANONDUMP_USER_CONFIG="$WORK/none.toml" "$BIN" init "$WORK/init-$L"
+    expect_exit "the files of init in $L validate" 0 "$BIN" validate -c "$WORK/init-$L/config.yaml"
+done
+grep -q 'ajustes principales' "$WORK/init-es/config.yaml" && pass "init in Spanish writes Spanish comments" || fail "init in Spanish wrote English comments"
+grep -q 'main settings' "$WORK/init-en/config.yaml" && pass "init in English writes English comments" || fail "init in English wrote Spanish comments"
 
 say "[$ENGINE] no container left behind"
 if docker ps -a --format '{{.Names}}' | grep -q '^dbanondump-[0-9]'; then fail "temporary container left behind"; else pass "all temporary containers were removed"; fi

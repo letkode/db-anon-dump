@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - Built with Go 1.27.5.
+- Every message, the usage text, the run logs and the `init` templates are available in English and Spanish, in the
+  language chosen with `setup` (`DBANONDUMP_LANG`, then `config.toml`, then the system). Flags, commands, YAML keys
+  and exit codes are not translated; errors from the database, Docker and Go itself are shown as they come.
+- `setup` exits with 3 when it cannot write `config.toml`, and with 2 when no terminal is available and `--lang` is
+  missing (it used to exit with 0).
+- The module is named `go.letkode.cl/dbanondump`.
 - The release workflow runs the tests first and signs `SHA256SUMS`.
 
 ## [0.4.1] - 2026-12-21

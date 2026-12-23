@@ -41,6 +41,16 @@ func main() {
 // logf writes the message of key (see internal/msg) to stderr; logLine writes a text that is already translated.
 func logf(key string, a ...any) { logLine(msg.T(key, a...)) }
 
+// lineLogger is what the pipeline logs with: each line (already translated) goes to stderr and, when there is
+// one, to the run log. rl may be nil.
+func lineLogger(rl *runlog.Log) func(format string, a ...any) {
+	return func(format string, a ...any) {
+		line := fmt.Sprintf(format, a...)
+		logLine(line)
+		rl.Logf("%s", line)
+	}
+}
+
 func logLine(text string) { fmt.Fprintf(os.Stderr, "[dbanondump] %s\n", text) }
 
 func run(args []string) int {
@@ -150,7 +160,6 @@ func run(args []string) int {
 	_ = mysqldriver.SetLogger(log.New(io.Discard, "", 0))
 
 	// run log: logs/<command>-<datetime>.log with everything printed here, the error and the durations
-	lg := logf
 	var rl *runlog.Log
 	dir := cfg.LogDir()
 	if logDir != "" {
@@ -166,13 +175,9 @@ func run(args []string) int {
 			if err := runlog.Prune(dir, cfg.Logs.Keep); err != nil {
 				logf("main.runlog_prune", dir, err)
 			}
-			lg = func(format string, a ...any) {
-				line := fmt.Sprintf(format, a...)
-				logLine(line)
-				rl.Logf("%s", line)
-			}
 		}
 	}
+	lg := lineLogger(rl)
 
 	opts := pipeline.Options{
 		Tables: split(tables), Exclude: split(exclude), FromDump: fromDump, Output: output,
@@ -182,7 +187,7 @@ func run(args []string) int {
 	code := 0
 	runErr := pipeline.Run(ctx, cfg, opts)
 	if runErr != nil {
-		lg("ERROR: %v", runErr)
+		lg("%s", msg.T("main.error", runErr))
 		code = exitCode(runErr)
 	}
 	rl.Close(code, runErr)
