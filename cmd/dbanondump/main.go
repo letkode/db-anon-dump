@@ -18,6 +18,7 @@ import (
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
+	kitdoctor "go.letkode.cl/cli-kit/doctor"
 	"go.letkode.cl/dbanondump/internal/config"
 	"go.letkode.cl/dbanondump/internal/doctor"
 	"go.letkode.cl/dbanondump/internal/msg"
@@ -26,7 +27,6 @@ import (
 	"go.letkode.cl/dbanondump/internal/scaffold"
 	"go.letkode.cl/dbanondump/internal/setup"
 	"go.letkode.cl/dbanondump/internal/update"
-	kitdoctor "go.letkode.cl/cli-kit/doctor"
 	"golang.org/x/term"
 )
 

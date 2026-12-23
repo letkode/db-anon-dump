@@ -9,7 +9,6 @@ import (
 	"os/exec"
 
 	kit "go.letkode.cl/cli-kit/doctor"
-
 	"go.letkode.cl/dbanondump/internal/envfile"
 	"go.letkode.cl/dbanondump/internal/msg"
 )

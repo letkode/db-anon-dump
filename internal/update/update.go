@@ -13,7 +13,6 @@ import (
 	"regexp"
 
 	kit "go.letkode.cl/cli-kit/update"
-
 	"go.letkode.cl/dbanondump/internal/msg"
 )
 

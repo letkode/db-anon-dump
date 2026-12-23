@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	kit "go.letkode.cl/cli-kit/doctor"
-
 	"go.letkode.cl/dbanondump/internal/config"
 )
 

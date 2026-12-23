@@ -10,7 +10,6 @@ import (
 
 	"go.letkode.cl/cli-kit/i18n"
 	"go.letkode.cl/cli-kit/userconfig"
-
 	"go.letkode.cl/dbanondump/internal/msg"
 )
 
