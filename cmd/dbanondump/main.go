@@ -12,15 +12,22 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/pipeline"
-	"github.com/letkode/db-anon-dump/internal/runlog"
-	"github.com/letkode/db-anon-dump/internal/scaffold"
+	kitdoctor "go.letkode.cl/cli-kit/doctor"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/doctor"
+	"go.letkode.cl/dbanondump/internal/msg"
+	"go.letkode.cl/dbanondump/internal/pipeline"
+	"go.letkode.cl/dbanondump/internal/runlog"
+	"go.letkode.cl/dbanondump/internal/scaffold"
+	"go.letkode.cl/dbanondump/internal/setup"
+	"go.letkode.cl/dbanondump/internal/update"
+	"golang.org/x/term"
 )
 
 var version = "dev" // set at build time: -ldflags "-X main.version=..."
@@ -33,7 +40,23 @@ Usage:
   dbanondump check    [flags]   validate against the real structure and list personal-looking columns
                                 without a pattern (loads no data, writes nothing)
   dbanondump validate [flags]   offline lint of the config file (no Docker, no database)
+  dbanondump doctor   [flags]   check Docker, the project files and the source, and explain how to fix each
+                                problem (changes nothing; reads the source read only)
+  dbanondump update   [flags]   install the latest signed release
+  dbanondump setup    [flags]   choose your language (saved in your personal config.toml)
   dbanondump version
+
+doctor flags:
+  -c, --config FILE     config.yaml (default ./config.yaml)
+      --offline         skip everything that touches the source database
+      --json            write the findings as JSON
+
+update flags:
+      --check           only say whether there is a newer version
+      --force           install the latest release even if it is not newer (needed for development builds)
+
+setup flags:
+      --lang en|es      save this language without asking
 
 init flags:
       --force           overwrite the files if they already exist
@@ -65,7 +88,7 @@ run flags:
       --keep-container  keep the temporary container (it holds REAL data until you remove it)
 
 Exit codes: 0 ok | 2 usage | 3 config / pre-flight problem or --strict | 5 anonymisation failed
-            6 a check failed | 7 extraction or import failed
+            6 a check failed (check, doctor) | 7 extraction or import failed | 8 update failed
 `
 
 func main() {
@@ -80,6 +103,11 @@ func run(args []string) int {
 		return pipeline.ExitUsage
 	}
 	cmd, rest := args[0], args[1:]
+	lang, err := msg.Resolve(os.Getenv)
+	if err != nil {
+		logf("warning: cannot read your personal config.toml: %v", err)
+	}
+	msg.Init(lang)
 	switch cmd {
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -89,6 +117,12 @@ func run(args []string) int {
 		return 0
 	case "init":
 		return runInit(rest)
+	case "setup":
+		return runSetup(rest)
+	case "update":
+		return runUpdate(rest)
+	case "doctor":
+		return runDoctor(rest, os.Stdout, doctor.DefaultDeps())
 	case "run", "check", "validate":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
@@ -206,6 +240,84 @@ func run(args []string) int {
 		logf("log: %s", rl.Path())
 	}
 	return code
+}
+
+// runDoctor checks the environment. Usage: dbanondump doctor [-c FILE] [--offline] [--json]
+func runDoctor(args []string, out io.Writer, deps doctor.Deps) int {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	var cfgPath string
+	for _, n := range []string{"c", "config"} {
+		fs.StringVar(&cfgPath, n, "config.yaml", "config file")
+	}
+	offline := fs.Bool("offline", false, "skip everything that touches the source database")
+	asJSON := fs.Bool("json", false, "write the findings as JSON")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return pipeline.ExitUsage
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	report := doctor.Run(ctx, doctor.Options{ConfigPath: cfgPath, Offline: *offline, Deps: deps})
+	var err error
+	if *asJSON {
+		err = report.WriteJSON(out)
+	} else {
+		err = report.WriteText(out, kitdoctor.LabelsFor(msg.Lang()))
+	}
+	if err != nil {
+		logf("ERROR: %v", err)
+		return pipeline.ExitUsage
+	}
+	if report.Errors() > 0 {
+		return pipeline.ExitCheck
+	}
+	return 0
+}
+
+// runUpdate installs the latest release. Usage: dbanondump update [--check] [--force]
+func runUpdate(args []string) int {
+	fs := flag.NewFlagSet("update", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	check := fs.Bool("check", false, "only say whether there is a newer version")
+	force := fs.Bool("force", false, "install the latest release even if it is not newer")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return pipeline.ExitUsage
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := update.Run(ctx, update.Options{
+		Check: *check, Force: *force, Version: version, Out: os.Stdout,
+		Client: update.DefaultClient(os.Getenv), Executable: os.Executable, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+	})
+	if err != nil {
+		logf("ERROR: %v", err)
+		return pipeline.ExitUpdate
+	}
+	return 0
+}
+
+// runSetup saves the personal preferences. Usage: dbanondump setup [--lang en|es]
+func runSetup(args []string) int {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	lang := fs.String("lang", "", "language to save (en or es)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return pipeline.ExitUsage
+	}
+	if err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv}); err != nil {
+		logf("ERROR: %v", err)
+		return pipeline.ExitUsage
+	}
+	return 0
 }
 
 // runInit writes the starter files. Usage: dbanondump init [--force] [dir]

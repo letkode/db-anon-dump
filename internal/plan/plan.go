@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/pattern"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/pattern"
 )
 
 // Set is one column assignment of a table's UPDATE.

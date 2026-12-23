@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/letkode/db-anon-dump/internal/config"
+	"go.letkode.cl/dbanondump/internal/config"
 )
 
 // Ignored lists the rules that columns.yaml overrides in a way the person should know about: a "table.column"

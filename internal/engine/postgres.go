@@ -2,7 +2,10 @@ package engine
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
@@ -127,8 +130,15 @@ func (p Postgres) ColumnsSQL(_ string, tables []string) string {
 func (Postgres) DriverName() string { return "pgx" }
 
 func (Postgres) DSN(host string, port int, user, password, database string) string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable&connect_timeout=10",
-		user, password, host, port, database)
+	// built as a URL so that a user or password with @ / : ? # % or spaces travels intact
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(user, password),
+		Host:     net.JoinHostPort(host, strconv.Itoa(port)),
+		Path:     "/" + database,
+		RawQuery: "sslmode=disable&connect_timeout=10",
+	}
+	return u.String()
 }
 
 func (Postgres) ContainerPort() int { return 5432 }

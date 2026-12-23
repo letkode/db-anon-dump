@@ -4,10 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/plan"
 	"gopkg.in/yaml.v3"
-
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/plan"
 )
 
 var sample = []plan.AuditCol{

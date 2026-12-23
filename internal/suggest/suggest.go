@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/plan"
 )
 
 // FileName is written next to config.yaml.

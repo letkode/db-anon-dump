@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/db-anon-dump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/engine"
 )
 
 // Container is a running temporary database.

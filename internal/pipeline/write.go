@@ -7,10 +7,9 @@ import (
 	"io/fs"
 	"os"
 
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/suggest"
 	"gopkg.in/yaml.v3"
-
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/suggest"
 )
 
 // writeColumns merges the entries into columns.yaml. check validates the resulting rules; the previous file

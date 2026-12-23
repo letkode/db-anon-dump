@@ -294,6 +294,14 @@ for f in f-col f-fn f-len f-nd f-strict f-tab; do
 done
 pass "no dump was written by any failed run"
 
+say "[$ENGINE] doctor"
+expect_exit "doctor passes on a healthy project" 0 "$BIN" doctor -c "$WORK/main/config.yaml"
+expect_exit "doctor --json writes JSON" 0 "$BIN" doctor -c "$WORK/main/config.yaml" --json
+grep -q '"check": "source"' "$WORK/last.log" && pass "the JSON has the source check" || fail "the JSON misses the source check"
+expect_exit "doctor fails with a wrong password" 6 env DBANONDUMP_SOURCE_PASSWORD=wrongpw-123 "$BIN" doctor -c "$WORK/main/config.yaml"
+grep -q 'wrongpw-123' "$WORK/last.log" && fail "the password is in the output of doctor" || pass "the password is not in the output of doctor"
+expect_exit "doctor --offline does not touch the source" 0 env DBANONDUMP_SOURCE_PASSWORD=wrongpw-123 "$BIN" doctor -c "$WORK/main/config.yaml" --offline
+
 say "[$ENGINE] no container left behind"
 if docker ps -a --format '{{.Names}}' | grep -q '^dbanondump-[0-9]'; then fail "temporary container left behind"; else pass "all temporary containers were removed"; fi
 

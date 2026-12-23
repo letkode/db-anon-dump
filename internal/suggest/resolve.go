@@ -4,10 +4,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/pattern"
-	"github.com/letkode/db-anon-dump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/pattern"
+	"go.letkode.cl/dbanondump/internal/plan"
 )
 
 // Entry is what --suggest proposes for one column. Only Active entries are written as real rules.

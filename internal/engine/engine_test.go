@@ -1,6 +1,10 @@
 package engine
 
-import "testing"
+import (
+	"net/url"
+	"strings"
+	"testing"
+)
 
 func TestGet(t *testing.T) {
 	if d, err := Get("MySQL"); err != nil || d.Name() != "mysql" {
@@ -85,5 +89,20 @@ func contains(l []string, s string) bool {
 func TestMySQLDefaultImageAvoidsGlobalReadLock(t *testing.T) {
 	if got := (MySQL{}).DefaultImage(); got != "mysql:8.0.31" {
 		t.Errorf("DefaultImage = %s", got)
+	}
+}
+
+// A password with characters that mean something in a URL must travel intact and must not leak into the host.
+func TestPostgresDSNEscapesThePassword(t *testing.T) {
+	for _, pw := range []string{"p@ss/word", "a:b?c#d%e f", `q"x'y`} {
+		dsn := Postgres{}.DSN("db.example.com", 5432, "us er", pw, "app db")
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatalf("%q: %v", pw, err)
+		}
+		got, _ := u.User.Password()
+		if got != pw || u.User.Username() != "us er" || u.Hostname() != "db.example.com" || u.Port() != "5432" || strings.TrimPrefix(u.Path, "/") != "app db" {
+			t.Errorf("%q: parsed %q / %q @ %s%s", pw, u.User.Username(), got, u.Host, u.Path)
+		}
 	}
 }

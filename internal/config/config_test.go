@@ -1,12 +1,13 @@
 package config
 
 import (
-	"github.com/letkode/db-anon-dump/internal/engine"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"go.letkode.cl/dbanondump/internal/engine"
 )
 
 const goodConfig = `

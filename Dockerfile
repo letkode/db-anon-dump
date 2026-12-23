@@ -1,6 +1,6 @@
 # Build inside Docker: no Go toolchain needed on the host.
 #   docker build -t dbanondump .
-FROM golang:1.23 AS build
+FROM golang:1.27.5 AS build
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download

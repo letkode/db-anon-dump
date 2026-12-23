@@ -17,13 +17,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/envfile"
-	"github.com/letkode/db-anon-dump/internal/plan"
-	"github.com/letkode/db-anon-dump/internal/runlog"
-	"github.com/letkode/db-anon-dump/internal/suggest"
-	"github.com/letkode/db-anon-dump/internal/tempdb"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/envfile"
+	"go.letkode.cl/dbanondump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/runlog"
+	"go.letkode.cl/dbanondump/internal/suggest"
+	"go.letkode.cl/dbanondump/internal/tempdb"
 )
 
 // Exit codes.
@@ -33,6 +33,7 @@ const (
 	ExitAnonymise = 5 // an anonymisation statement failed
 	ExitCheck     = 6 // a post-anonymisation check failed
 	ExitExtract   = 7 // extraction / import failed
+	ExitUpdate    = 8 // updating the program failed
 )
 
 // ExitError carries the process exit code.
@@ -197,7 +198,7 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		if err := importFile(ctx, c, dumpFile, o); err != nil {
 			return fail(ExitExtract, "dump import failed: %v", err)
 		}
-		universe, err := listTables(ctx, d, db, c.Database)
+		universe, err := ListTables(ctx, d, db, c.Database)
 		if err != nil {
 			return fail(ExitExtract, "%v", err)
 		}
@@ -213,7 +214,7 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		if err != nil {
 			return fail(ExitExtract, "%v", err)
 		}
-		universe, err := listTables(ctx, d, src, cfg.Source.Database)
+		universe, err := ListTables(ctx, d, src, cfg.Source.Database)
 		if err != nil {
 			src.Close()
 			return fail(ExitExtract, "cannot list the tables of the source: %v", err)
@@ -278,7 +279,7 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 	}
 
 	// ---- pre-flight: validate everything against the real structure BEFORE moving any data ------------
-	meta, err := loadMeta(ctx, d, db, c.Database, tables)
+	meta, err := LoadMeta(ctx, d, db, c.Database, tables)
 	if err != nil {
 		return fail(ExitExtract, "%v", err)
 	}
@@ -426,7 +427,8 @@ func countSets(p *plan.Plan) int {
 	return n
 }
 
-func listTables(ctx context.Context, d engine.Dialect, db *sql.DB, database string) ([]string, error) {
+// ListTables lists the base tables of a database.
+func ListTables(ctx context.Context, d engine.Dialect, db *sql.DB, database string) ([]string, error) {
 	rows, err := db.QueryContext(ctx, d.ListTablesSQL(database))
 	if err != nil {
 		return nil, err
@@ -466,7 +468,8 @@ func dropOthers(ctx context.Context, d engine.Dialect, db *sql.DB, universe, kee
 	return nil
 }
 
-func loadMeta(ctx context.Context, d engine.Dialect, db *sql.DB, database string, tables []string) (map[string][]engine.Column, error) {
+// LoadMeta reads the columns of some tables.
+func LoadMeta(ctx context.Context, d engine.Dialect, db *sql.DB, database string, tables []string) (map[string][]engine.Column, error) {
 	rows, err := db.QueryContext(ctx, d.ColumnsSQL(database, tables))
 	if err != nil {
 		return nil, err
