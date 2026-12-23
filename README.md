@@ -1,26 +1,29 @@
 # dbanondump
 
-Copia tablas desde una base SQL (o desde un dump) a un **contenedor temporal en Docker**, anonimiza las
-columnas que listes en un YAML y escribe un dump listo para desarrollo. El contenedor se destruye siempre
-al terminar.
+> [Español](README.es.md) · English
 
-- Un binario estático en Go; lo único que necesitas en el equipo es Docker.
-- Tres archivos YAML por proyecto (`config.yaml`, `columns.yaml`, `functions.yaml`) y un `.env` con la clave; el paquete no sabe nada de tu proyecto.
-- Motores: **MySQL 8**, **MariaDB** y **PostgreSQL**. Se declara en el YAML (`engine:`).
+Copies tables from a SQL database (or from a dump) into a **temporary Docker container**, anonymises the columns
+you list in a YAML file and writes a dump ready for development. The container is always destroyed at the end.
 
-> Usa una réplica o un usuario **de solo lectura** en el origen: la herramienta solo lee.
-> El dump resultante está anonimizado pero sigue siendo **interno**: no lo publiques.
+- One static Go binary; the only thing you need on the machine is Docker.
+- Three YAML files per project (`config.yaml`, `columns.yaml`, `functions.yaml`) and a `.env` with the password; the
+  package knows nothing about your project.
+- Engines: **MySQL 8**, **MariaDB** and **PostgreSQL**. It is declared in the YAML (`engine:`).
+- English and Spanish: messages, help, run logs and the `init` templates (`dbanondump setup`).
 
-## Documentación
+> Use a replica or a **read-only** user on the source: the tool only reads.
+> The resulting dump is anonymised but still **internal**: do not publish it.
 
-**[docs/USO.md](docs/USO.md)** es la guía de uso completa: descarga e instalación, referencia de cada archivo y
-opción, `.env`, patrones, progreso en pantalla, auditoría y `check --suggest`, logs, solución de problemas y CI.
-Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
+## Documentation
 
-## Inicio rápido
+**[docs/en/USAGE.md](docs/en/USAGE.md)** (also [in Spanish](docs/es/USO.md)) is the full user guide: download and
+installation, reference of every file and flag, `.env`, patterns, progress on screen, the audit and
+`check --suggest`, logs, troubleshooting and CI. The changes of each version are in [CHANGELOG.md](CHANGELOG.md).
 
-Descarga el binario de la [última release](https://github.com/letkode/db-anon-dump/releases) (o compílalo
-con `make build`), verifica su suma y déjalo en tu `PATH` (un solo bloque, no necesita el código):
+## Quick start
+
+Download the binary from the [latest release](https://github.com/letkode/db-anon-dump/releases) (or build it with
+`make build`), verify its checksum and put it on your `PATH` (one block, no source code needed):
 
 ```bash
 cd "$(mktemp -d)"
@@ -29,108 +32,118 @@ curl -fLO "$base/dbanondump-linux-amd64" && curl -fLO "$base/SHA256SUMS"
 grep ' dbanondump-linux-amd64$' SHA256SUMS | sha256sum -c -
 mkdir -p ~/.local/bin && install -m 0755 dbanondump-linux-amd64 ~/.local/bin/dbanondump
 dbanondump version
+dbanondump setup                                   # choose your language: English or Spanish (once)
 ```
 
-En ARM usa `dbanondump-linux-arm64`; en macOS `dbanondump-darwin-arm64` y `shasum -a 256 -c -`. Para una versión
-concreta cambia `latest/download` por `download/<versión>` (por ejemplo `download/0.3.0`).
+On ARM use `dbanondump-linux-arm64`; on macOS `dbanondump-darwin-arm64` and `shasum -a 256 -c -`. For a specific
+version change `latest/download` to `download/<version>` (for example `download/0.3.0`).
 
-Los binarios `linux-amd64` y `linux-arm64` se prueban de punta a punta en el CI (MySQL, MariaDB y PostgreSQL).
-`darwin-arm64` solo se compila, arranca y valida un proyecto en un runner de macOS (sin Docker, así que no corre
-contra una base de datos): **no está probado de punta a punta en macOS**.
+From 0.5.0, `dbanondump update` installs the latest signed version (it verifies the signature and the checksum
+before replacing the binary); `dbanondump update --check` only tells you whether there is a newer one. Earlier
+versions do not have the command: install 0.5.0 by hand once.
+
+The `linux-amd64` and `linux-arm64` binaries are tested end to end in CI (MySQL, MariaDB and PostgreSQL).
+`darwin-arm64` is only built, started and used to validate a project on a macOS runner (no Docker, so it does not
+run against a database): it is **not tested end to end on macOS**.
 
 ```bash
-dbanondump init dump/                              # config.yaml, columns.yaml, functions.yaml y .env de ejemplo
-$EDITOR dump/.env                                  # DBANONDUMP_SOURCE_PASSWORD='...' (NUNCA en config.yaml)
-dbanondump validate    -c dump/config.yaml         # lint offline: sin Docker ni base de datos
-dbanondump check --suggest -c dump/config.yaml     # estructura real + auditoría + columns.suggested.yaml
-                                                   # con --write además completa columns.yaml
-dbanondump check       -c dump/config.yaml         # comprueba tus patrones contra la estructura real
-dbanondump run         -c dump/config.yaml         # extrae, anonimiza y escribe el dump
+dbanondump init dump/                              # sample config.yaml, columns.yaml, functions.yaml and .env
+$EDITOR dump/.env                                  # DBANONDUMP_SOURCE_PASSWORD='...' (NEVER in config.yaml)
+dbanondump doctor      -c dump/config.yaml         # what fails (Docker, files, source read only) and how to fix it
+dbanondump validate    -c dump/config.yaml         # offline lint: no Docker or database
+dbanondump check --suggest -c dump/config.yaml     # real structure + audit + columns.suggested.yaml
+                                                   # with --write it also completes columns.yaml
+dbanondump check       -c dump/config.yaml         # checks your patterns against the real structure
+dbanondump run         -c dump/config.yaml         # extracts, anonymises and writes the dump
 ```
 
-Un proyecto, en una carpeta:
+A project, in one folder:
 
-| Archivo | Qué contiene |
+| File | What it holds |
 |---|---|
-| `config.yaml` | motor, origen, base temporal, salida, tablas, logs, auditoría |
-| `columns.yaml` | qué columnas se anonimizan y cómo (**solo** lo que listes; lo demás se copia tal cual) |
-| `functions.yaml` | funciones SQL auxiliares para los patrones (opcional) |
-| `.env` | la clave del origen (las capas `.env.local`, `.env.<APP_ENV>` también se leen) |
+| `config.yaml` | engine, source, temporary database, output, tables, logs, audit |
+| `columns.yaml` | which columns are anonymised and how (**only** what you list; the rest is copied as it is) |
+| `functions.yaml` | helper SQL functions for the patterns (optional) |
+| `.env` | the source password (the `.env.local` and `.env.<APP_ENV>` layers are also read) |
 
-Un patrón es texto con SQL entre llaves: `"user-{id}@example.test"`, `"{NULL}"`, `"{KEEP}"` (revisada, se deja
-con el dato real). Todo está explicado en la guía.
+A pattern is text with SQL between braces: `"user-{id}@example.test"`, `"{NULL}"`, `"{KEEP}"` (reviewed, kept with
+the real data). Everything is explained in the guide.
 
-Tablas que deben existir pero sin filas: `tables.schema_only: [mail, app_request]` (o `--schema-only mail`);
-`--schema-only '*'` escribe un dump solo de estructura. El archivo se llama `dev-dump-<fecha-hora>.sql.gz`
-(`...-schema.sql.gz` si es solo estructura).
+Tables that must exist but without rows: `tables.schema_only: [mail, app_request]` (or `--schema-only mail`);
+`--schema-only '*'` writes a structure-only dump. The file is called `dev-dump-<date-time>.sql.gz`
+(`...-schema.sql.gz` if it is structure only).
 
-Qué hace `run`, en orden: levanta el contenedor, baja la estructura, **pre-vuelo** de los patrones contra la
-estructura real, audita las columnas sin patrón, baja los datos, anonimiza en paralelo con verificación,
-escribe el dump y destruye el contenedor. Mientras tanto muestra qué tabla está procesando, y cada ejecución
-deja un log con errores y tiempos por fase.
+What `run` does, in order: starts the container, downloads the structure, runs the **pre-flight** of the patterns
+against the real structure, audits the columns without a pattern, downloads the data, anonymises in parallel with a
+check, writes the dump and destroys the container. Meanwhile it shows which table it is processing, and every run
+leaves a log with errors and times per phase.
 
-**Un límite que debes conocer:** la herramienta **solo anonimiza lo que está en `columns.yaml`**. Córrelo con
-`check` (y `--strict` en CI) cada vez que cambie el esquema.
+**A limit you must know:** the tool **only anonymises what is in `columns.yaml`**. Run it with `check` (and
+`--strict` in CI) every time the schema changes.
 
-## Desarrollo (todo en Docker, sin Go instalado)
+## Development (everything in Docker, no Go installed)
 
 ```bash
-make build         # binarios en dist/
-make test          # tests unitarios
+make build         # binaries in dist/
+make test          # unit tests
 make vet
-make tidy          # resolver dependencias (go.mod / go.sum)
-make e2e-mysql     # prueba por motor: extrae, anonimiza y RESTAURA el dump en una base nueva; cubre
-                   # comodín "*", functions.yaml, nombre con fecha y los modos de fallo
+make tidy          # resolve dependencies (go.mod / go.sum)
+make e2e-mysql     # per-engine test: extracts, anonymises and RESTORES the dump into a new database; covers
+                   # the "*" wildcard, functions.yaml, the dated name and the failure modes
 make e2e-mariadb
 make e2e-postgres
 make e2e-all
 ```
 
-CI (`.github/workflows/`): `ci.yml` corre `vet`, `test` y los e2e de cada motor en cada PR. `release.yml`
-compila los binarios y los publica con sus sumas SHA256 al subir un tag de versión sin prefijo `v` (por ejemplo `0.1.0`)
-(`git tag 0.1.0 && git push origin 0.1.0`). No se publica imagen Docker: el programa necesita hablar con
-Docker para levantar la base temporal, así que los binarios bastan.
+CI (`.github/workflows/`): `ci.yml` runs `vet`, `test` and the e2e of each engine on every PR. `release.yml` runs the
+tests, builds the binaries and publishes them with their SHA256 checksums, signed (`SHA256SUMS.sig`), when a version
+tag without the `v` prefix is pushed (for example `0.1.0`) (`git tag 0.1.0 && git push origin 0.1.0`). No Docker
+image is published: the program needs to talk to Docker to start the temporary database, so the binaries are enough.
 
 ```
-cmd/dbanondump/      CLI (run, check, validate, init)
-internal/config/     carga y valida los 3 YAML
-internal/scaffold/   `init`: escribe los archivos de partida
-internal/runlog/     un archivo de log por ejecución, con errores y tiempos
-internal/suggest/    `check --suggest`: escribe columns.suggested.yaml (todo comentado)
-internal/envfile/    carga las capas .env, .env.local, .env.<APP_ENV> al entorno del proceso
-templates/           las plantillas *.dist, en en/ y es/ (embebidas en el binario)
-internal/pattern/    "texto {expr}" -> SQL
-internal/engine/     interfaz Dialect + MySQL, MariaDB y PostgreSQL
-internal/plan/       arma el UPDATE, el check y la auditoría por tabla
-internal/tempdb/     ciclo de vida del contenedor y flujos de datos
-internal/pipeline/   orquesta todo y define los códigos de salida
-testdata/generic/    esquema, datos ficticios y config de cada motor, usados por los e2e
+cmd/dbanondump/      CLI (run, check, validate, init, doctor, update, setup)
+internal/config/     loads and validates the 3 YAML files
+internal/msg/        the texts, in English and Spanish
+internal/setup/      `setup`: saves the language in the personal config.toml
+internal/doctor/     `doctor`: checks Docker, the project and the source
+internal/update/     `update`: installs the latest signed release (public key built in)
+internal/scaffold/   `init`: writes the starter files
+internal/runlog/     one log file per run, with errors and times
+internal/suggest/    `check --suggest`: writes columns.suggested.yaml (all commented out)
+internal/envfile/    loads the .env, .env.local, .env.<APP_ENV> layers into the process environment
+templates/           the *.dist templates, in en/ and es/ (embedded in the binary)
+internal/pattern/    "text {expr}" -> SQL
+internal/engine/     Dialect interface + MySQL, MariaDB and PostgreSQL
+internal/plan/       builds the UPDATE, the check and the audit per table
+internal/tempdb/     lifecycle of the container and data streams
+internal/pipeline/   orchestrates everything and defines the exit codes
+testdata/generic/    schema, fake data and config of each engine, used by the e2e tests
 ```
 
-## Agregar otro motor
+## Adding another engine
 
-Implementa `engine.Dialect` (comillas, comparación con `NULL`, introspección, herramientas de dump, imagen del
-contenedor) y regístralo en `engine.Get`. `internal/engine/postgres.go` es el ejemplo más completo.
+Implement `engine.Dialect` (quoting, comparison with `NULL`, introspection, dump tools, container image) and
+register it in `engine.Get`. `internal/engine/postgres.go` is the most complete example.
 
 ## Roadmap
 
-- **SQL Server y Oracle** no están incluidos. A diferencia de MySQL, MariaDB y PostgreSQL, no tienen una
-  herramienta de dump que genere SQL (`mysqldump` / `pg_dump`): SQL Server necesita `bcp` o scripting externo y
-  Oracle usa Data Pump (formato binario). Soportarlos exige un exportador propio en Go (DDL + `INSERT`s desde
-  `information_schema` / el catálogo), imágenes pesadas (SQL Server solo amd64 y ≥ 2 GB de RAM; Oracle con
-  arranque lento) y aceptar sus licencias. `engine: sqlserver` / `oracle` devuelve hoy un error explícito.
-  Decisión: no se implementa por ahora (uso poco frecuente y costo alto; estimación sin medir: entre una y dos
-  semanas y media para ambos). Si aparece una necesidad real, **empezar por el modo "en el lugar"** descrito
-  abajo y no por el exportador propio.
-- **Modo "en el lugar"** (idea, sin implementar): no extrae ni vuelca. Anonimiza una base que ya existe y es
-  desechable: tú (o un DBA) restauras tu backup nativo (`.bak`, `.dmp`…) en una instancia aparte, la herramienta
-  ejecuta el pre-vuelo, anonimiza y verifica, y el dump final lo haces con la herramienta nativa del motor. Solo
-  requiere el dialecto (generación de SQL, catálogo y driver), sin exportador: unos 2 a 4 días por motor
-  (estimación). También serviría para MySQL, MariaDB y PostgreSQL cuando ya tengas una copia desechable.
-- Extracción en paralelo por tabla (hoy es un único dump consistente).
+- **SQL Server and Oracle** are not included. Unlike MySQL, MariaDB and PostgreSQL, they have no dump tool that
+  produces SQL (`mysqldump` / `pg_dump`): SQL Server needs `bcp` or external scripting and Oracle uses Data Pump
+  (binary format). Supporting them requires an exporter of our own in Go (DDL + `INSERT`s from
+  `information_schema` / the catalogue), heavy images (SQL Server only on amd64 and ≥ 2 GB of RAM; Oracle with a slow
+  start) and accepting their licences. `engine: sqlserver` / `oracle` returns an explicit error today.
+  Decision: not implemented for now (infrequent use and high cost; unmeasured estimate: between one and two and a
+  half weeks for both). If a real need appears, **start with the "in place" mode** described below and not with the
+  exporter of our own.
+- **"In place" mode** (idea, not implemented): it does not extract or dump. It anonymises a database that already
+  exists and is disposable: you (or a DBA) restore your native backup (`.bak`, `.dmp`…) in a separate instance, the
+  tool runs the pre-flight, anonymises and checks, and you make the final dump with the engine's native tool. It
+  only needs the dialect (SQL generation, catalogue and driver), without an exporter: about 2 to 4 days per engine
+  (estimate). It would also serve MySQL, MariaDB and PostgreSQL when you already have a disposable copy.
+- Parallel extraction per table (today it is a single consistent dump).
 
-## Limitaciones
+## Limitations
 
-- `--from-dump` importa el dump completo (necesita disco para todo) y luego descarta lo no pedido.
-- Para un origen en tu máquina usa `source.container_host: host.docker.internal`.
-- Los textos libres y JSON que anonimices con `{NULL}` se pierden en el ambiente de desarrollo.
+- `--from-dump` imports the whole dump (it needs disk for everything) and then discards what was not asked for.
+- For a source on your machine use `source.container_host: host.docker.internal`.
+- Free texts and JSON that you anonymise with `{NULL}` are lost in the development environment.
