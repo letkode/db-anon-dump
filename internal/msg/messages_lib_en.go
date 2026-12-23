@@ -62,4 +62,5 @@ var enLib = map[string]string{"pattern.unmatched_close": "unmatched '}' at posit
 	"suggest.cannot_break":        "cannot add to this file without breaking it, add the columns by hand",
 	"config.suggest_rule_form":    "config: suggest: rules: %q must be \"table.column\" or \"*.column\"",
 	"suggest.note.rule":           "rule from config.yaml",
+	"suggest.note.unique_no_id":   ": UNIQUE and the table has no `id` column",
 }

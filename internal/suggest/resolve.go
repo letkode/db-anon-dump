@@ -83,7 +83,7 @@ func Resolve(d engine.Dialect, s *config.Suggest, tables []string, skip map[stri
 				e = Defaults(d, []plan.AuditCol{a})[0]
 				// a UNIQUE string needs `id` to move the old values out of the way, whatever the pattern
 				if c.Unique && !hasID && d.IsString(c.DataType) {
-					e.Active, e.Note = false, e.Note+": UNIQUE and the table has no `id` column"
+					e.Active, e.Note = false, e.Note+msg.T("suggest.note.unique_no_id")
 				}
 			}
 			e.Table, e.Column = t, c.Name

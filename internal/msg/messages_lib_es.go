@@ -62,4 +62,5 @@ var esLib = map[string]string{"pattern.unmatched_close": "'}' sin abrir en la po
 	"suggest.cannot_break":        "no se puede agregar a este archivo sin dañarlo, agregue las columnas a mano",
 	"config.suggest_rule_form":    "config: suggest: rules: %q debe ser \"tabla.columna\" o \"*.columna\"",
 	"suggest.note.rule":           "regla de config.yaml",
+	"suggest.note.unique_no_id":   ": UNIQUE y la tabla no tiene columna `id`",
 }

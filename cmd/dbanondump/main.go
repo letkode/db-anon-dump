@@ -201,6 +201,7 @@ func run(args []string) int {
 func runDoctor(args []string, out io.Writer, deps doctor.Deps) int {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	var cfgPath string
 	for _, n := range []string{"c", "config"} {
 		fs.StringVar(&cfgPath, n, "config.yaml", "config file")
@@ -236,6 +237,7 @@ func runDoctor(args []string, out io.Writer, deps doctor.Deps) int {
 func runUpdate(args []string) int {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	check := fs.Bool("check", false, "only say whether there is a newer version")
 	force := fs.Bool("force", false, "install the latest release even if it is not newer")
 	if err := fs.Parse(args); err != nil {
@@ -261,6 +263,7 @@ func runUpdate(args []string) int {
 func runSetup(args []string) int {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	lang := fs.String("lang", "", "language to save (en or es)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -187,5 +188,29 @@ func TestLineLoggerWritesTheTextAsIs(t *testing.T) {
 	_, stderr := capture(t, func() { lineLogger(nil)("%s", "100% listo: %d") })
 	if stderr != "[dbanondump] 100% listo: %d\n" {
 		t.Errorf("stderr %q", stderr)
+	}
+}
+
+func TestSubcommandHelpIsTheTranslatedUsage(t *testing.T) {
+	inSpanish(t)
+	msg.Init(i18n.Es)
+	for name, call := range map[string]func() int{
+		"doctor": func() int { return runDoctor([]string{"-h"}, io.Discard, healthyDeps()) },
+		"update": func() int { return runUpdate([]string{"-h"}) },
+		"setup":  func() int { return runSetup([]string{"-h"}) },
+	} {
+		var code int
+		_, stderr := capture(t, func() { code = call() })
+		if code != 0 || !strings.Contains(stderr, "Uso:") || strings.Contains(stderr, "Usage of") {
+			t.Errorf("%s -h: exit %d, stderr %q", name, code, stderr)
+		}
+	}
+}
+
+func TestEnglishUsageEndsWithOneNewline(t *testing.T) {
+	t.Cleanup(func() { msg.Init(i18n.En) })
+	msg.Init(i18n.En)
+	if u := usage(); !strings.HasSuffix(u, "8 update failed\n") {
+		t.Errorf("usage ends with %q", u[len(u)-30:])
 	}
 }
