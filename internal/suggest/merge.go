@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"go.letkode.cl/dbanondump/internal/msg"
 	"gopkg.in/yaml.v3"
 )
 
@@ -21,7 +22,7 @@ func Merge(existing []byte, entries []Entry) (out []byte, added, pending int, er
 	body, block, marked := strings.Cut(string(existing), pendingMarker)
 	for _, line := range strings.Split(block, "\n") {
 		if l := strings.TrimSpace(line); l != "" && !strings.HasPrefix(l, "#") {
-			return nil, 0, 0, fmt.Errorf("there is an active line below the pending mark, move it above the mark: %q", l)
+			return nil, 0, 0, msg.Err("suggest.active_below", l)
 		}
 	}
 	root, err := parseRoot(body)
@@ -59,7 +60,7 @@ func Merge(existing []byte, entries []Entry) (out []byte, added, pending int, er
 	text := body
 	if added > 0 {
 		if root != nil && shares(root) {
-			return nil, 0, 0, errors.New("the file uses YAML anchors or aliases: adding a column to one table could change another, add the columns by hand")
+			return nil, 0, 0, msg.Err("suggest.anchors")
 		}
 		if text, err = insert(body, eol, root, order, add); err != nil {
 			return nil, 0, 0, err
@@ -102,14 +103,14 @@ func parseRoot(body string) (*yaml.Node, error) {
 		return nil, err
 	}
 	if err := dec.Decode(&next); !errors.Is(err, io.EOF) {
-		return nil, errors.New("the file has more than one YAML document")
+		return nil, msg.Err("suggest.documents")
 	}
 	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
 		return nil, nil
 	}
 	root := doc.Content[0]
 	if root.Kind != yaml.MappingNode {
-		return nil, errors.New("the file is not a mapping of tables")
+		return nil, msg.Err("suggest.not_mapping")
 	}
 	return root, nil
 }
@@ -143,7 +144,7 @@ func insert(body, eol string, root *yaml.Node, order []string, add map[string][]
 	rootIndent := 0
 	if root != nil && len(root.Content) > 0 {
 		if root.Style&yaml.FlowStyle != 0 {
-			return "", errors.New("the file is written as one {...} mapping: rewrite it as one table per line block")
+			return "", msg.Err("suggest.flow_mapping")
 		}
 		rootIndent = root.Content[0].Column - 1
 	} else if root != nil {
@@ -186,7 +187,7 @@ func insert(body, eol string, root *yaml.Node, order []string, add map[string][]
 			dropBraces(val)
 		case val.Tag == "!!null" && val.Value == "":
 		default:
-			return "", fmt.Errorf("%s: write its columns one per line (or remove its value) so that --write can add to it", table)
+			return "", msg.Err("suggest.one_per_line", table)
 		}
 		for _, e := range add[table] {
 			after[at] = append(after[at], column(indent, e))
@@ -214,12 +215,12 @@ func preserved(old, new string) error {
 		return err
 	}
 	if err := yaml.Unmarshal([]byte(new), &b); err != nil {
-		return fmt.Errorf("cannot add to this file without breaking it, add the columns by hand: %w", err)
+		return fmt.Errorf("%s: %w", msg.T("suggest.cannot_break"), err)
 	}
 	for t, cols := range a {
 		for c, v := range cols {
 			if !reflect.DeepEqual(b[t][c], v) {
-				return fmt.Errorf("cannot add to this file without changing %s.%s, add the columns by hand", t, c)
+				return msg.Err("suggest.would_change", t, c)
 			}
 		}
 	}

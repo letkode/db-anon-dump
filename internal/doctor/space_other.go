@@ -2,6 +2,6 @@
 
 package doctor
 
-import "errors"
+import "go.letkode.cl/dbanondump/internal/msg"
 
-func freeBytes(string) (uint64, error) { return 0, errors.New("not supported on this system") }
+func freeBytes(string) (uint64, error) { return 0, msg.Err("doctor.space.unsupported") }

@@ -2,11 +2,33 @@
 package msg
 
 import (
+	"errors"
+	"fmt"
+
 	"go.letkode.cl/cli-kit/i18n"
 	"go.letkode.cl/cli-kit/userconfig"
 )
 
+var (
+	en = join(enCmd, enRun, enLib)
+	es = join(esCmd, esRun, esLib)
+)
+
 var tables = i18n.Tables{i18n.En: en, i18n.Es: es}
+
+// join merges text tables; a key in two of them is a mistake and panics at start-up.
+func join(parts ...map[string]string) map[string]string {
+	all := map[string]string{}
+	for _, p := range parts {
+		for k, v := range p {
+			if _, dup := all[k]; dup {
+				panic(fmt.Sprintf("msg: duplicate key %q", k))
+			}
+			all[k] = v
+		}
+	}
+	return all
+}
 
 var (
 	catalog = i18n.New(tables)
@@ -21,6 +43,9 @@ func Lang() i18n.Lang { return current }
 
 // T returns the text of a key in the active language, formatted with args.
 func T(key string, args ...any) string { return catalog.For(current).T(key, args...) }
+
+// Err is an error whose text is the translated message of a key.
+func Err(key string, args ...any) error { return errors.New(T(key, args...)) }
 
 // Resolve picks the language: DBANONDUMP_LANG, then [ui] language of the personal config.toml
 // (DBANONDUMP_USER_CONFIG changes its path), then the system language, then English. When the file cannot be

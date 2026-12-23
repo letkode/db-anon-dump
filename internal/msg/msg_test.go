@@ -71,3 +71,27 @@ func TestResolveInvalidFile(t *testing.T) {
 		t.Errorf("Resolve = %q, %v; want es and an error", got, err)
 	}
 }
+
+func TestErrUsesTheActiveLanguage(t *testing.T) {
+	t.Cleanup(func() { Init(i18n.En) })
+	Init(i18n.Es)
+	if err := Err("setup.next"); err == nil || err.Error() != T("setup.next") || err.Error() == "Next: dbanondump init" {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestJoinRejectsDuplicateKeys(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("a duplicate key must panic")
+		}
+	}()
+	join(map[string]string{"a": "1"}, map[string]string{"a": "2"})
+}
+
+func TestJoinKeepsEveryKey(t *testing.T) {
+	got := join(map[string]string{"a": "1"}, map[string]string{"b": "2"})
+	if len(got) != 2 || got["a"] != "1" || got["b"] != "2" {
+		t.Errorf("got %v", got)
+	}
+}

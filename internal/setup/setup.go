@@ -13,12 +13,22 @@ import (
 	"go.letkode.cl/dbanondump/internal/msg"
 )
 
+// ErrNoTerminal is returned when there is no terminal to ask and no --lang: nothing was chosen.
+var ErrNoTerminal = errors.New("no terminal")
+
+// WriteError is returned when the personal config.toml cannot be found or written.
+type WriteError struct{ Err error }
+
+func (e *WriteError) Error() string { return e.Err.Error() }
+func (e *WriteError) Unwrap() error { return e.Err }
+
 // Options of Run.
 type Options struct {
 	Lang     string // --lang: save this language without asking
 	Terminal bool   // whether stdin is a terminal, so it can ask
 	In       io.Reader
 	Out      io.Writer
+	Err      io.Writer // where the guidance of a failed setup goes; Out when nil
 	Getenv   func(string) string
 }
 
@@ -26,7 +36,7 @@ type Options struct {
 func Run(o Options) error {
 	path, err := userconfig.Path("dbanondump", o.Getenv("DBANONDUMP_USER_CONFIG"))
 	if err != nil {
-		return err
+		return &WriteError{err}
 	}
 	var lang i18n.Lang
 	switch {
@@ -37,15 +47,21 @@ func Run(o Options) error {
 		}
 		lang = l
 	case !o.Terminal:
-		_, err := fmt.Fprintln(o.Out, msg.T("setup.no_terminal"))
-		return err
+		w := o.Err
+		if w == nil {
+			w = o.Out
+		}
+		if _, err := fmt.Fprintln(w, msg.T("setup.no_terminal")); err != nil {
+			return err
+		}
+		return ErrNoTerminal
 	default:
 		if lang, err = ask(o, path); err != nil {
 			return err
 		}
 	}
 	if err := userconfig.SetLanguage(path, lang); err != nil {
-		return err
+		return &WriteError{err}
 	}
 	msg.Init(lang) // the rest of the output is already in the language just chosen
 	_, err = fmt.Fprintf(o.Out, "%s\n%s\n", msg.T("setup.saved", string(lang), path), msg.T("setup.next"))

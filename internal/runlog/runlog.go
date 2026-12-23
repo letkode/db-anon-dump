@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 type phase struct {
@@ -121,20 +123,20 @@ func (l *Log) Close(code int, runErr error) {
 	l.mu.Unlock()
 
 	var sb strings.Builder
-	sb.WriteString("---- summary ----\n")
-	fmt.Fprintf(&sb, "command:  %s\n", l.cmd)
+	sb.WriteString(msg.T("runlog.summary"))
+	fmt.Fprint(&sb, msg.T("runlog.command", l.cmd))
 	if code == 0 {
-		sb.WriteString("result:   OK (exit 0)\n")
+		sb.WriteString(msg.T("runlog.ok"))
 	} else {
-		fmt.Fprintf(&sb, "result:   ERROR (exit %d)\n", code)
+		fmt.Fprint(&sb, msg.T("runlog.error", code))
 		if runErr != nil {
-			fmt.Fprintf(&sb, "error:    %s\n", strings.ReplaceAll(runErr.Error(), "\n", "\n          "))
+			fmt.Fprint(&sb, msg.T("runlog.error_text", strings.ReplaceAll(runErr.Error(), "\n", msg.T("runlog.error_indent"))))
 		}
 	}
-	fmt.Fprintf(&sb, "started:  %s\n", l.start.Format("2006-01-02 15:04:05"))
-	fmt.Fprintf(&sb, "duration: %s\n", Round(end.Sub(l.start)))
+	fmt.Fprint(&sb, msg.T("runlog.started", l.start.Format("2006-01-02 15:04:05")))
+	fmt.Fprint(&sb, msg.T("runlog.duration", Round(end.Sub(l.start))))
 	if len(phases) > 0 {
-		sb.WriteString("phases:\n")
+		sb.WriteString(msg.T("runlog.phases"))
 		for _, p := range phases {
 			fmt.Fprintf(&sb, "  %-22s %s\n", p.name, Round(p.dur))
 		}

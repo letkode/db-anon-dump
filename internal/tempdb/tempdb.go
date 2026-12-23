@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 // Container is a running temporary database.
@@ -64,19 +65,19 @@ func Start(ctx context.Context, d engine.Dialect, image, database string, tmpfs 
 	args = append(args, d.ContainerArgs()...)
 	args = append(args, extra...)
 	if out, err := docker(ctx, args...).CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("docker run failed: %v: %s", err, strings.TrimSpace(string(out)))
+		return nil, msg.Err("tempdb.run_failed", err, strings.TrimSpace(string(out)))
 	}
 	c := &Container{Name: name, Password: pw, Database: database, D: d}
 	out, err := docker(ctx, "port", name, fmt.Sprintf("%d/tcp", d.ContainerPort())).Output()
 	if err != nil {
 		c.Remove()
-		return nil, fmt.Errorf("cannot read the published port: %v", err)
+		return nil, msg.Err("tempdb.port_unreadable", err)
 	}
 	first := strings.SplitN(strings.TrimSpace(string(out)), "\n", 2)[0]
 	port, err := strconv.Atoi(first[strings.LastIndex(first, ":")+1:])
 	if err != nil {
 		c.Remove()
-		return nil, fmt.Errorf("unexpected docker port output %q", first)
+		return nil, msg.Err("tempdb.port_output", first)
 	}
 	c.HostPort = port
 	return c, nil
@@ -116,7 +117,7 @@ func (c *Container) WaitReady(ctx context.Context, timeout time.Duration) (*sql.
 		}
 	}
 	db.Close()
-	return nil, fmt.Errorf("the temporary database did not become ready within %s (last error: %v)", timeout, last)
+	return nil, msg.Err("tempdb.not_ready", timeout, last)
 }
 
 func (c *Container) execArgs(secret string, cmd []string) []string {
@@ -134,7 +135,7 @@ func (c *Container) Exec(ctx context.Context, stdin io.Reader, stdout io.Writer,
 	x := docker(ctx, c.execArgs(c.D.SecretEnv(c.Password), cmd)...)
 	x.Stdin, x.Stdout, x.Stderr = stdin, stdout, &stderr
 	if err := x.Run(); err != nil {
-		return fmt.Errorf("%s: %v: %s", cmd[0], err, tail(stderr.String()))
+		return msg.Err("tempdb.command_failed", cmd[0], err, tail(stderr.String()))
 	}
 	return nil
 }
@@ -175,9 +176,9 @@ func (c *Container) Pipe(ctx context.Context, srcSecret string, srcCmd, dstCmd [
 	stop()
 	switch {
 	case dstRun != nil && (srcRun == nil || strings.TrimSpace(srcErr.String()) == ""):
-		return fmt.Errorf("%s: %v: %s", dstCmd[0], dstRun, tail(dstErr.String()))
+		return msg.Err("tempdb.command_failed", dstCmd[0], dstRun, tail(dstErr.String()))
 	case srcRun != nil:
-		return fmt.Errorf("%s: %v: %s", srcCmd[0], srcRun, tail(srcErr.String()))
+		return msg.Err("tempdb.command_failed", srcCmd[0], srcRun, tail(srcErr.String()))
 	}
 	return nil
 }

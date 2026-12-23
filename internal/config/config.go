@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/pattern"
 	"gopkg.in/yaml.v3"
 )
@@ -92,7 +93,7 @@ type Audit struct {
 }
 
 // DefaultAuditNames is the built-in list of column-name patterns used when config.yaml has no `audit:`.
-// templates/config.yaml.dist repeats it; a test keeps both in sync.
+// templates/*/config.yaml.dist repeat it; a test keeps them in sync.
 var DefaultAuditNames = []string{
 	"mail", "phone", "fono", "celular", "rut", "dni", "passport", "pasaporte", "name", "nombre", "apellido",
 	"address", "direccion", "birth", "nacimiento", "^ip$", "ip_address", "token", "password", "secret", "salt",
@@ -128,7 +129,7 @@ func (c *Config) Auditor(d engine.Dialect) (*AuditMatcher, error) {
 	for _, n := range names {
 		re, err := regexp.Compile("(?i)" + n)
 		if err != nil {
-			return nil, fmt.Errorf("config: audit: names: %q is not a valid regular expression: %v", n, err)
+			return nil, msg.Err("config.audit_regexp", n, err)
 		}
 		a.names = append(a.names, re)
 	}
@@ -234,7 +235,7 @@ func Load(path string) (*Config, error) {
 	}
 	c.ColumnsPath = c.Path(cols)
 	if _, err := os.Stat(c.ColumnsPath); err != nil {
-		return nil, fmt.Errorf("columns file not found: %s (set `columns:` in %s)", c.ColumnsPath, filepath.Base(path))
+		return nil, msg.Err("config.columns_missing", c.ColumnsPath, filepath.Base(path))
 	}
 	if err := decode(c.ColumnsPath, false, &c.Rules); err != nil {
 		return nil, err
@@ -249,7 +250,7 @@ func Load(path string) (*Config, error) {
 	c.FunctionsPath = c.Path(fn)
 	if _, err := os.Stat(c.FunctionsPath); err != nil {
 		if explicit {
-			return nil, fmt.Errorf("functions file not found: %s", c.FunctionsPath)
+			return nil, msg.Err("config.functions_missing", c.FunctionsPath)
 		}
 		c.FunctionsPath = ""
 	} else if err := decode(c.FunctionsPath, true, &c.Funcs); err != nil {
@@ -262,7 +263,7 @@ func Load(path string) (*Config, error) {
 func (c *Config) Warnings() []string {
 	var w []string
 	if len(c.Rules) == 0 {
-		w = append(w, fmt.Sprintf("%s has no column to anonymise: a dump made now would contain the data as is", filepath.Base(c.ColumnsPath)))
+		w = append(w, msg.T("config.no_columns", filepath.Base(c.ColumnsPath)))
 	}
 	return w
 }
@@ -309,47 +310,47 @@ func (c *Config) OutputPath(override string, now time.Time) string {
 // Validate performs every check that does not need a database. It returns ALL problems at once.
 func (c *Config) Validate() []error {
 	var errs []error
-	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+	add := func(key string, a ...any) { errs = append(errs, msg.Err(key, a...)) }
 	colsFile := filepath.Base(c.ColumnsPath)
 
 	if c.Version != 1 {
-		add("config: version must be 1 (got %d)", c.Version)
+		add("config.version", c.Version)
 	}
 	d, err := engine.Get(c.Engine)
 	if err != nil {
-		add("config: engine: %v", err)
+		add("config.engine", err)
 	}
 	if c.Logs.Keep < 0 {
-		add("config: logs: keep must be 0 (keep all) or a positive number (got %d)", c.Logs.Keep)
+		add("config.logs_keep", c.Logs.Keep)
 	}
 	if c.Source.DumpFile == "" {
 		if c.Source.Host == "" || c.Source.User == "" || c.Source.Database == "" {
-			add("config: source: set host, user and database (or source.dump_file); the password goes in the %s environment variable", c.Source.PasswordEnv)
+			add("config.source", c.Source.PasswordEnv)
 		}
 	}
 	for _, s := range append(append([]string{}, c.Tables.Include...), prefixAll("!", c.Tables.Exclude)...) {
 		if !tableSpecRe.MatchString(s) {
-			add("config: tables: invalid table spec %q (use a name, a glob with * or ?, or * for all)", s)
+			add("config.tables_spec", s)
 		}
 	}
 	for _, s := range c.Tables.SchemaOnly {
 		if !tableSpecRe.MatchString(s) || strings.HasPrefix(s, "!") {
-			add("config: tables: schema_only: invalid table spec %q (use a name, a glob with * or ?, or * for all)", s)
+			add("config.schema_only_spec", s)
 		}
 	}
 	if len(c.Tables.Include) == 0 {
-		add("config: tables.include: at least one table spec is required (use \"*\" for all)")
+		add("config.include_required")
 	}
 	for _, m := range placeholderRe.FindAllStringSubmatch(c.Output, -1) {
 		if m[1] != "date" && m[1] != "datetime" {
-			add("config: output: unknown placeholder {%s} (use {date} or {datetime})", m[1])
+			add("config.output_placeholder", m[1])
 		}
 	}
 
 	if c.Suggest != nil {
 		for _, s := range c.Suggest.KeepTables {
 			if !tableSpecRe.MatchString(s) || strings.HasPrefix(s, "!") {
-				add("config: suggest: keep_tables: invalid table spec %q (use a name, a glob with * or ?)", s)
+				add("config.keep_tables_spec", s)
 			}
 		}
 		keys := make([]string, 0, len(c.Suggest.Rules))
@@ -360,21 +361,21 @@ func (c *Config) Validate() []error {
 		for _, k := range keys {
 			table, col, ok := strings.Cut(k, ".")
 			if !ok || !identRe.MatchString(table) || !colRe.MatchString(col) {
-				add(`config: suggest: rules: %q must be "table.column" or "*.column"`, k)
+				add("config.suggest_rule_form", k)
 				continue
 			}
 			if d == nil {
 				continue
 			}
 			if _, perr := pattern.Parse(c.Suggest.Rules[k], d.QuoteString); perr != nil {
-				add("config: suggest: rules: %s: %v (pattern %q)", k, perr, c.Suggest.Rules[k])
+				add("config.suggest_rule", k, perr, c.Suggest.Rules[k])
 			}
 		}
 	}
 	if c.Audit != nil {
 		for _, n := range c.Audit.Names {
 			if _, err := regexp.Compile("(?i)" + n); err != nil {
-				add("config: audit: names: %q is not a valid regular expression: %v", n, err)
+				add("config.audit_regexp", n, err)
 			}
 		}
 	}
@@ -385,7 +386,7 @@ func (c *Config) Validate() []error {
 	sort.Strings(tables)
 	for _, t := range tables {
 		if !identRe.MatchString(t) {
-			add("%s: invalid table name %q", colsFile, t)
+			add("config.table_name", colsFile, t)
 		}
 		cols := make([]string, 0, len(c.Rules[t]))
 		for col := range c.Rules[t] {
@@ -394,14 +395,14 @@ func (c *Config) Validate() []error {
 		sort.Strings(cols)
 		for _, col := range cols {
 			if !colRe.MatchString(col) {
-				add("%s: %s: invalid column name %q", colsFile, t, col)
+				add("config.column_name", colsFile, t, col)
 				continue
 			}
 			if d == nil {
 				continue
 			}
 			if _, perr := pattern.Parse(c.Rules[t][col].Pattern, d.QuoteString); perr != nil {
-				add("%s: %s.%s: %v (pattern %q)", colsFile, t, col, perr, c.Rules[t][col].Pattern)
+				add("config.column_pattern", colsFile, t, col, perr, c.Rules[t][col].Pattern)
 			}
 		}
 	}
@@ -411,11 +412,11 @@ func (c *Config) Validate() []error {
 		fnFile := filepath.Base(c.FunctionsPath)
 		switch {
 		case !funcNameRe.MatchString(f.Name):
-			add("%s: entry %d: invalid function name %q", fnFile, i+1, f.Name)
+			add("config.function_name", fnFile, i+1, f.Name)
 		case seen[f.Name]:
-			add("%s: function %q is defined twice", fnFile, f.Name)
+			add("config.function_twice", fnFile, f.Name)
 		case strings.TrimSpace(f.SQL) == "":
-			add("%s: function %q has no sql", fnFile, f.Name)
+			add("config.function_no_sql", fnFile, f.Name)
 		}
 		seen[f.Name] = true
 	}
@@ -447,11 +448,11 @@ func SelectTables(universe, include, exclude []string) ([]string, error) {
 	}
 	for _, s := range include {
 		if !strings.ContainsAny(s, "*?") && !set[s] {
-			return nil, fmt.Errorf("table %q does not exist in the source", s)
+			return nil, msg.Err("config.table_missing", s)
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("the table specs match no table")
+		return nil, msg.Err("config.tables_none")
 	}
 	return out, nil
 }

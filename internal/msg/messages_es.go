@@ -1,6 +1,6 @@
 package msg
 
-var es = map[string]string{
+var esCmd = map[string]string{
 	"setup.saved":                         "Idioma guardado: %s (%s)",
 	"setup.unsupported":                   "idioma no admitido %q (use en o es)",
 	"setup.no_terminal":                   "No hay terminal, así que no se cambió nada. Elija el idioma con: dbanondump setup --lang en|es",
@@ -73,4 +73,5 @@ var es = map[string]string{
 	"doctor.pg.older":                     "la imagen de la base temporal (%s) es anterior al servidor (%d)",
 	"doctor.pg.older.cause":               "pg_dump se niega a volcar un servidor más nuevo que él",
 	"doctor.pg.older.fix":                 "ponga temp.image en postgres:%d (o posterior) en config.yaml",
+	"doctor.space.unsupported":            "no disponible en este sistema",
 }

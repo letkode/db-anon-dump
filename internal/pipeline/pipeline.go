@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"go.letkode.cl/dbanondump/internal/config"
 	"go.letkode.cl/dbanondump/internal/engine"
 	"go.letkode.cl/dbanondump/internal/envfile"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/internal/plan"
 	"go.letkode.cl/dbanondump/internal/runlog"
 	"go.letkode.cl/dbanondump/internal/suggest"
@@ -45,8 +45,9 @@ type ExitError struct {
 func (e *ExitError) Error() string { return e.Err.Error() }
 func (e *ExitError) Unwrap() error { return e.Err }
 
-func fail(code int, format string, a ...any) error {
-	return &ExitError{Code: code, Err: fmt.Errorf(format, a...)}
+// fail is an error with an exit code; key is the message in internal/msg.
+func fail(code int, key string, a ...any) error {
+	return &ExitError{Code: code, Err: msg.Err(key, a...)}
 }
 
 // Options come from the command line.
@@ -76,9 +77,10 @@ func (o *Options) phase(name string) {
 	}
 }
 
-func (o *Options) logf(format string, a ...any) {
+// logf logs the message of key in the active language.
+func (o *Options) logf(key string, a ...any) {
 	if o.Log != nil {
-		o.Log(format, a...)
+		o.Log("%s", msg.T(key, a...))
 	}
 }
 
@@ -92,7 +94,7 @@ func Validate(cfg *config.Config) error {
 
 func configErrors(errs []error) error {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "%d problem(s) found:", len(errs))
+	sb.WriteString(msg.T("pipeline.problems", len(errs)))
 	for _, e := range errs {
 		sb.WriteString("\n    - " + e.Error())
 	}
@@ -106,14 +108,14 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 	}
 	d, err := engine.Get(cfg.Engine)
 	if err != nil {
-		return fail(ExitUsage, "%v", err)
+		return fail(ExitUsage, "pipeline.err", err)
 	}
 	aud, err := cfg.Auditor(d)
 	if err != nil {
-		return fail(ExitConfig, "%v", err)
+		return fail(ExitConfig, "pipeline.err", err)
 	}
 	for _, w := range cfg.Warnings() {
-		o.logf("WARNING: %s", w)
+		o.logf("pipeline.log.warning", w)
 	}
 	schemaSpecs := append(append([]string{}, cfg.Tables.SchemaOnly...), o.SchemaOnly...)
 	// with "*" no table carries data, so there is nothing for columns.yaml to protect
@@ -124,7 +126,7 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		}
 	}
 	if len(cfg.Rules) == 0 && !o.CheckOnly && !o.AllowEmpty && !allSchemaDeclared {
-		return fail(ExitConfig, "%s has no column to anonymise: the dump would contain the real data as is. If that is what you want, pass --allow-empty", filepath.Base(cfg.ColumnsPath))
+		return fail(ExitConfig, "pipeline.no_columns", filepath.Base(cfg.ColumnsPath))
 	}
 
 	include, exclude := cfg.Tables.Include, append([]string{}, cfg.Tables.Exclude...)
@@ -151,92 +153,92 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 	if dumpFile == "" {
 		// .env, .env.local, .env.<APP_ENV>[.local] next to config.yaml; the real environment wins over them
 		if _, err := envfile.Apply(cfg.Dir); err != nil {
-			return fail(ExitUsage, "%v", err)
+			return fail(ExitUsage, "pipeline.err", err)
 		}
 		v, ok := os.LookupEnv(cfg.Source.PasswordEnv)
 		if !ok {
-			return fail(ExitUsage, "the source password must be in the %s environment variable (or in a .env file in %s)", cfg.Source.PasswordEnv, cfg.Dir)
+			return fail(ExitUsage, "pipeline.password", cfg.Source.PasswordEnv, cfg.Dir)
 		}
 		srcPassword = v
 	} else if _, err := os.Stat(dumpFile); err != nil {
-		return fail(ExitUsage, "dump file: %v", err)
+		return fail(ExitUsage, "pipeline.dump_file", err)
 	}
 	image := cfg.Temp.Image
 	if image == "" {
 		image = d.DefaultImage()
 	}
-	o.phase("temporary database")
-	o.logf("starting temporary %s (%s)", d.Name(), image)
+	o.phase(msg.T("pipeline.phase.temp_db"))
+	o.logf("pipeline.log.start", d.Name(), image)
 	c, err := tempdb.Start(ctx, d, image, cfg.Temp.Database, cfg.Temp.Tmpfs, cfg.Temp.ExtraArgs)
 	if err != nil {
-		return fail(ExitExtract, "%v", err)
+		return fail(ExitExtract, "pipeline.err", err)
 	}
 	defer func() {
-		o.phase("cleanup")
+		o.phase(msg.T("pipeline.phase.cleanup"))
 		if o.Keep {
-			o.logf("container %q kept (it holds REAL data). Remove it with: docker rm -f -v %s", c.Name, c.Name)
+			o.logf("pipeline.log.kept", c.Name, c.Name)
 			return
 		}
 		c.Remove()
-		o.logf("temporary container removed")
+		o.logf("pipeline.log.removed")
 	}()
-	o.vlogf("container %s is up, waiting for the database to accept connections", c.Name)
+	o.vlogf("pipeline.log.up", c.Name)
 	ready := time.Now()
 	db, err := c.WaitReady(ctx, 180*time.Second)
 	if err != nil {
-		return fail(ExitExtract, "%v", err)
+		return fail(ExitExtract, "pipeline.err", err)
 	}
 	defer db.Close()
-	o.vlogf("temporary database ready after %s", runlog.Round(time.Since(ready)))
+	o.vlogf("pipeline.log.ready", runlog.Round(time.Since(ready)))
 
 	// ---- which tables, and the structure ------------------------------------------------------------
 	var tables []string
 	var sizes map[string]int64 // approximate bytes per table of the source, for the data progress percentage
-	o.phase("structure")
+	o.phase(msg.T("pipeline.phase.structure"))
 	if dumpFile != "" {
-		o.logf("importing the dump file (whole file; tables that are not requested are dropped): %s", dumpFile)
+		o.logf("pipeline.log.importing", dumpFile)
 		if err := importFile(ctx, c, dumpFile, o); err != nil {
-			return fail(ExitExtract, "dump import failed: %v", err)
+			return fail(ExitExtract, "pipeline.import_failed", err)
 		}
 		universe, err := ListTables(ctx, d, db, c.Database)
 		if err != nil {
-			return fail(ExitExtract, "%v", err)
+			return fail(ExitExtract, "pipeline.err", err)
 		}
 		tables, err = config.SelectTables(universe, include, exclude)
 		if err != nil {
-			return fail(ExitUsage, "%v", err)
+			return fail(ExitUsage, "pipeline.err", err)
 		}
 		if err := dropOthers(ctx, d, db, universe, tables); err != nil {
-			return fail(ExitExtract, "%v", err)
+			return fail(ExitExtract, "pipeline.err", err)
 		}
 	} else {
 		src, err := sql.Open(d.DriverName(), d.DSN(cfg.Source.Host, cfg.Source.Port, cfg.Source.User, srcPassword, cfg.Source.Database))
 		if err != nil {
-			return fail(ExitExtract, "%v", err)
+			return fail(ExitExtract, "pipeline.err", err)
 		}
 		universe, err := ListTables(ctx, d, src, cfg.Source.Database)
 		if err != nil {
 			src.Close()
-			return fail(ExitExtract, "cannot list the tables of the source: %v", err)
+			return fail(ExitExtract, "pipeline.list_failed", err)
 		}
 		tables, err = config.SelectTables(universe, include, exclude)
 		if err != nil {
 			src.Close()
-			return fail(ExitUsage, "%v", err)
+			return fail(ExitUsage, "pipeline.err", err)
 		}
 		if !o.CheckOnly {
 			sizes = tableSizes(ctx, d, src, cfg.Source.Database, tables)
 		}
 		src.Close()
-		o.logf("reading the structure of %d table(s) from %s:%d/%s (read-only)", len(tables), cfg.Source.Host, cfg.Source.Port, cfg.Source.Database)
+		o.logf("pipeline.log.reading", len(tables), cfg.Source.Host, cfg.Source.Port, cfg.Source.Database)
 		if err := c.Pipe(ctx, d.SecretEnv(srcPassword),
 			d.SourceDumpCmd(containerHost(cfg), cfg.Source.Port, cfg.Source.User, cfg.Source.Database, tables, engine.DumpSchema),
-			d.ClientCmd(c.Database), o.stream(d, "structure", len(tables), nil)); err != nil {
-			return fail(ExitExtract, "structure extraction failed: %v", err)
+			d.ClientCmd(c.Database), o.stream(d, msg.T("pipeline.label.structure"), len(tables), nil)); err != nil {
+			return fail(ExitExtract, "pipeline.structure_failed", err)
 		}
 	}
-	o.logf("tables to extract: %d", len(tables))
-	o.vlogf("tables: %s", strings.Join(tables, ", "))
+	o.logf("pipeline.log.tables_count", len(tables))
+	o.vlogf("pipeline.log.tables", strings.Join(tables, ", "))
 
 	// schema_only: these tables are dumped with their structure but no rows
 	schemaOnly := config.MatchTables(tables, schemaSpecs)
@@ -249,31 +251,31 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 	allSchema := len(dataTables) == 0
 	for _, spec := range schemaSpecs {
 		if len(config.MatchTables(tables, []string{spec})) == 0 {
-			o.logf("WARNING: schema_only %q matches no extracted table (a typo, or the table is excluded / not in include)", spec)
+			o.logf("pipeline.log.schema_only_unmatched", spec)
 		}
 	}
 	if len(schemaOnly) > 0 {
-		o.logf("schema_only: %d of %d table(s) are dumped with their structure only (no rows)", len(schemaOnly), len(tables))
-		o.vlogf("schema_only tables: %s", strings.Join(sortedKeys(schemaOnly), ", "))
+		o.logf("pipeline.log.schema_only", len(schemaOnly), len(tables))
+		o.vlogf("pipeline.log.schema_only_tables", strings.Join(sortedKeys(schemaOnly), ", "))
 		for t := range schemaOnly {
 			delete(sizes, t)
 		}
 		if dumpFile != "" {
 			if err := emptyTables(ctx, d, db, sortedKeys(schemaOnly)); err != nil {
-				return fail(ExitExtract, "cannot empty the schema_only tables: %v", err)
+				return fail(ExitExtract, "pipeline.empty_failed", err)
 			}
 		}
 	}
 
-	o.phase("pre-flight")
+	o.phase(msg.T("pipeline.phase.preflight"))
 	if len(cfg.Funcs) > 0 {
-		o.logf("creating %d helper function(s)", len(cfg.Funcs))
+		o.logf("pipeline.log.functions", len(cfg.Funcs))
 		for _, f := range cfg.Funcs {
 			if _, err := db.ExecContext(ctx, d.DropFunctionSQL(f.Name)); err != nil {
-				return fail(ExitConfig, "functions: cannot drop %q: %v", f.Name, err)
+				return fail(ExitConfig, "pipeline.func_drop", f.Name, err)
 			}
 			if _, err := db.ExecContext(ctx, f.SQL); err != nil {
-				return fail(ExitConfig, "functions: %q failed: %v", f.Name, err)
+				return fail(ExitConfig, "pipeline.func_failed", f.Name, err)
 			}
 		}
 	}
@@ -281,13 +283,13 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 	// ---- pre-flight: validate everything against the real structure BEFORE moving any data ------------
 	meta, err := LoadMeta(ctx, d, db, c.Database, tables)
 	if err != nil {
-		return fail(ExitExtract, "%v", err)
+		return fail(ExitExtract, "pipeline.err", err)
 	}
 	pl, errs := plan.Build(d, aud, tables, meta, cfg.Rules)
 	if len(errs) > 0 {
 		return configErrors(errs)
 	}
-	o.logf("pre-flight: checking %d pattern(s) against the real structure", countSets(pl))
+	o.logf("pipeline.log.preflight", countSets(pl))
 	if errs := preflight(ctx, db, pl); len(errs) > 0 {
 		return configErrors(errs)
 	}
@@ -309,42 +311,42 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		pl.Audit = audit
 		for _, t := range sortedKeys(schemaOnly) {
 			if len(cfg.Rules[t]) > 0 {
-				o.logf("note: columns.yaml has patterns for %s, which is schema_only: they have no effect", t)
+				o.logf("pipeline.log.schema_only_patterns", t)
 			}
 		}
 	}
 	switch {
 	case o.CheckOnly || o.Strict:
 		if len(pl.Audit) > 0 {
-			o.logf("%d column(s) look personal (JSON/text or a sensitive-looking name) and have NO pattern in the config:", len(pl.Audit))
+			o.logf("pipeline.log.audit", len(pl.Audit))
 			for _, a := range pl.Audit {
-				o.logf("    %s", a.String())
+				o.logf("pipeline.log.item", a.String())
 			}
-			o.logf("add a pattern, or `\"{KEEP}\"` as the pattern to mark a column as reviewed and left as is")
+			o.logf("pipeline.log.audit_hint")
 		}
 		if o.Strict && len(pl.Audit) > 0 {
-			return fail(ExitConfig, "--strict: %d unreviewed column(s)", len(pl.Audit))
+			return fail(ExitConfig, "pipeline.strict", len(pl.Audit))
 		}
 	case len(pl.Audit) > 0:
-		o.logf("note: %d column(s) look personal but have no pattern (run `check` to list them)", len(pl.Audit))
+		o.logf("pipeline.log.audit_note", len(pl.Audit))
 	}
 	if o.Suggest && o.CheckOnly {
 		entries, unused := suggest.Resolve(d, cfg.Suggest, tables, schemaOnly, meta, cfg.Rules, pl.Audit)
 		for _, u := range unused {
-			o.logf("WARNING: suggest: %s matches nothing in the extracted tables (a typo?)", u)
+			o.logf("pipeline.log.suggest_unmatched", u)
 		}
 		for _, r := range suggest.Ignored(cfg.Suggest, dataTables, cfg.Rules) {
-			o.logf("WARNING: suggest: %s is ignored: columns.yaml already has another pattern for that column", r)
+			o.logf("pipeline.log.suggest_ignored", r)
 		}
 		if len(entries) == 0 {
-			o.logf("--suggest: every column that looks personal already has a pattern, nothing to suggest")
+			o.logf("pipeline.log.suggest_none")
 		} else {
 			path := cfg.Path(suggest.FileName)
-			note := fmt.Sprintf("Engine: %s. Generated %s for %d column(s) without a pattern.", d.Name(), time.Now().Format("2006-01-02 15:04"), len(entries))
+			note := msg.T("pipeline.suggest_note", d.Name(), time.Now().Format("2006-01-02 15:04"), len(entries))
 			if err := suggest.Write(path, d, note, entries); err != nil {
-				return fail(ExitUsage, "cannot write %s: %v", path, err)
+				return fail(ExitUsage, "pipeline.write_failed", path, err)
 			}
-			o.logf("suggestions for %d column(s) written to %s (every line is commented out)", len(entries), path)
+			o.logf("pipeline.log.suggest_written", len(entries), path)
 		}
 		if o.Write {
 			// the result must pass the same pre-flight as a hand-written file, or nothing is written
@@ -364,21 +366,21 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 		}
 	}
 	if o.CheckOnly {
-		o.logf("check only: %d table(s) have patterns; no data was loaded, nothing was written", len(pl.Tables))
+		o.logf("pipeline.log.check_only", len(pl.Tables))
 		return nil
 	}
 
 	// ---- data -------------------------------------------------------------------------------------------
-	o.phase("data extraction")
+	o.phase(msg.T("pipeline.phase.data_extraction"))
 	if dumpFile == "" && allSchema {
-		o.logf("no table carries data (schema_only): only the structure is dumped")
+		o.logf("pipeline.log.structure_only")
 	}
 	if dumpFile == "" && !allSchema {
-		o.logf("extracting the data of %d table(s)", len(dataTables))
+		o.logf("pipeline.log.extracting", len(dataTables))
 		if err := c.Pipe(ctx, d.SecretEnv(srcPassword),
 			d.SourceDumpCmd(containerHost(cfg), cfg.Source.Port, cfg.Source.User, cfg.Source.Database, dataTables, engine.DumpData),
-			d.ClientCmd(c.Database), o.stream(d, "data", len(dataTables), sizes)); err != nil {
-			return fail(ExitExtract, "data extraction failed: %v", err)
+			d.ClientCmd(c.Database), o.stream(d, msg.T("pipeline.label.data"), len(dataTables), sizes)); err != nil {
+			return fail(ExitExtract, "pipeline.data_failed", err)
 		}
 	}
 	if errs := lengthCheck(ctx, db, pl); len(errs) > 0 {
@@ -387,28 +389,28 @@ func Run(ctx context.Context, cfg *config.Config, o Options) (err error) {
 
 	// ---- anonymise --------------------------------------------------------------------------------------
 	if len(pl.Tables) > 0 {
-		o.phase("anonymise")
+		o.phase(msg.T("pipeline.phase.anonymise"))
 		par := o.Parallel
 		if par <= 0 {
 			par = min(4, runtime.NumCPU())
 		}
-		o.logf("anonymising %d table(s) (%d in parallel)", len(pl.Tables), par)
+		o.logf("pipeline.log.anonymising", len(pl.Tables), par)
 		if err := anonymise(ctx, db, d, pl, par, o); err != nil {
 			return err
 		}
 	}
 
 	// ---- dump -------------------------------------------------------------------------------------------
-	o.phase("dump")
+	o.phase(msg.T("pipeline.phase.dump"))
 	out := cfg.OutputPath(o.Output, time.Now())
 	if allSchema && o.Output == "" { // never let a structure-only dump overwrite a dump with data
 		out = config.SchemaOutput(out)
 	}
-	o.logf("writing the dump: %s", out)
+	o.logf("pipeline.log.writing", out)
 	if err := writeDump(ctx, c, out, tables, o); err != nil {
-		return fail(ExitExtract, "dump failed: %v", err)
+		return fail(ExitExtract, "pipeline.dump_failed", err)
 	}
-	o.logf("done: %d table(s) extracted, %d anonymised. The dump is anonymised but still INTERNAL: do not publish it.", len(tables), len(pl.Tables))
+	o.logf("pipeline.log.done", len(tables), len(pl.Tables))
 	return nil
 }
 
@@ -495,7 +497,7 @@ func preflight(ctx context.Context, db *sql.DB, p *plan.Plan) []error {
 		for _, s := range tp.Sets {
 			rows, err := db.QueryContext(ctx, tp.PreflightSQL(s))
 			if err != nil {
-				errs = append(errs, fmt.Errorf("columns.%s.%s: the pattern %q does not run on this database: %v", tp.Table, s.Column, s.Pattern, err))
+				errs = append(errs, msg.Err("pipeline.pattern_not_run", tp.Table, s.Column, s.Pattern, err))
 				continue
 			}
 			rows.Close()
@@ -513,11 +515,11 @@ func lengthCheck(ctx context.Context, db *sql.DB, p *plan.Plan) []error {
 			}
 			var n int64
 			if err := db.QueryRowContext(ctx, tp.LengthSQL(s)).Scan(&n); err != nil {
-				errs = append(errs, fmt.Errorf("columns.%s.%s: cannot measure the pattern length: %v", tp.Table, s.Column, err))
+				errs = append(errs, msg.Err("pipeline.pattern_length", tp.Table, s.Column, err))
 				continue
 			}
 			if int(n) > s.MaxLen {
-				errs = append(errs, fmt.Errorf("columns.%s.%s: the pattern %q produces %d characters but the column holds %d", tp.Table, s.Column, s.Pattern, n, s.MaxLen))
+				errs = append(errs, msg.Err("pipeline.pattern_too_long", tp.Table, s.Column, s.Pattern, n, s.MaxLen))
 			}
 		}
 	}
@@ -553,7 +555,7 @@ func anonymise(ctx context.Context, db *sql.DB, d engine.Dialect, p *plan.Plan, 
 		for {
 			select {
 			case <-t.C:
-				o.logf("  anonymising: %d/%d done, working on: %s", finished.Load(), total, running.describe())
+				o.logf("pipeline.log.anon_progress", finished.Load(), total, running.describe())
 			case <-stopBeat:
 				return
 			}
@@ -576,7 +578,7 @@ func anonymise(ctx context.Context, db *sql.DB, d engine.Dialect, p *plan.Plan, 
 					setErr(err)
 					continue
 				}
-				o.logf("  ok  [%d/%d] %s (%s)", finished.Add(1), total, tp.Table, runlog.Round(time.Since(started)))
+				o.logf("pipeline.log.table_ok", finished.Add(1), total, tp.Table, runlog.Round(time.Since(started)))
 			}
 		}()
 	}
@@ -593,27 +595,27 @@ func anonymise(ctx context.Context, db *sql.DB, d engine.Dialect, p *plan.Plan, 
 func anonymiseTable(ctx context.Context, db *sql.DB, d engine.Dialect, tp *plan.TablePlan) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		return fail(ExitAnonymise, "%s: %v", tp.Table, err)
+		return fail(ExitAnonymise, "pipeline.path_err", tp.Table, err)
 	}
 	defer conn.Close()
 	// Foreign keys are relaxed because the extracted subset may reference tables that were not extracted.
 	if _, err := conn.ExecContext(ctx, d.RelaxConstraints()); err != nil {
-		return fail(ExitAnonymise, "%s: %v", tp.Table, err)
+		return fail(ExitAnonymise, "pipeline.path_err", tp.Table, err)
 	}
 	for _, col := range tp.Parks {
 		if _, err := conn.ExecContext(ctx, tp.ParkSQL(col)); err != nil {
-			return fail(ExitAnonymise, "anonymisation failed for %q (parking UNIQUE column %s): %v", tp.Table, col, err)
+			return fail(ExitAnonymise, "pipeline.anon_unique", tp.Table, col, err)
 		}
 	}
 	if _, err := conn.ExecContext(ctx, tp.UpdateSQL()); err != nil {
-		return fail(ExitAnonymise, "anonymisation failed for %q: %v\n%s", tp.Table, err, tp.UpdateSQL())
+		return fail(ExitAnonymise, "pipeline.anon_failed", tp.Table, err, tp.UpdateSQL())
 	}
 	var bad int64
 	if err := conn.QueryRowContext(ctx, tp.CheckSQL()).Scan(&bad); err != nil {
-		return fail(ExitAnonymise, "the check could not run for %q: %v", tp.Table, err)
+		return fail(ExitAnonymise, "pipeline.check_not_run", tp.Table, err)
 	}
 	if bad != 0 {
-		return fail(ExitCheck, "check failed for %q: %d row(s) do not match their pattern (is a pattern non-deterministic?)", tp.Table, bad)
+		return fail(ExitCheck, "pipeline.check_failed", tp.Table, bad)
 	}
 	return nil
 }
@@ -629,7 +631,7 @@ func importFile(ctx context.Context, c *tempdb.Container, path string, o Options
 		total = fi.Size()
 	}
 	var read atomic.Int64
-	defer o.watchBytes("import", total, &read)()
+	defer o.watchBytes(msg.T("pipeline.label.import"), total, &read)()
 	var r io.Reader = countReader{f, &read}
 	if strings.HasSuffix(path, ".gz") {
 		gz, err := gzip.NewReader(r)
@@ -659,7 +661,7 @@ func writeDump(ctx context.Context, c *tempdb.Container, path string, tables []s
 		}
 	}()
 	var written atomic.Int64
-	defer o.watchBytes("dump", 0, &written)()
+	defer o.watchBytes(msg.T("pipeline.label.dump"), 0, &written)()
 	var w io.Writer = countWriter{f, &written}
 	var gz *gzip.Writer
 	if strings.HasSuffix(path, ".gz") {
@@ -696,7 +698,7 @@ func emptyTables(ctx context.Context, d engine.Dialect, db *sql.DB, tables []str
 	}
 	for _, t := range tables {
 		if _, err := conn.ExecContext(ctx, "DELETE FROM "+d.QuoteIdent(t)); err != nil {
-			return fmt.Errorf("%s: %v", t, err)
+			return msg.Err("pipeline.path_err", t, err)
 		}
 	}
 	return nil

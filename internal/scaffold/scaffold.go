@@ -2,17 +2,19 @@
 package scaffold
 
 import (
-	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
+	"go.letkode.cl/cli-kit/i18n"
+	"go.letkode.cl/dbanondump/internal/msg"
 	"go.letkode.cl/dbanondump/templates"
 )
 
 // Write creates config.yaml, columns.yaml, functions.yaml and .env in dir (created if needed) from the embedded
 // templates. Without force it refuses to touch anything if any of the files already exists, so a partial
 // scaffold is never left behind. It returns the files it wrote.
-func Write(dir string, force bool) ([]string, error) {
+func Write(dir string, force bool, l i18n.Lang) ([]string, error) {
 	if !force {
 		var existing []string
 		for _, name := range templates.Files {
@@ -21,7 +23,7 @@ func Write(dir string, force bool) ([]string, error) {
 			}
 		}
 		if len(existing) > 0 {
-			return nil, fmt.Errorf("%v already exist in %s (use --force to overwrite)", existing, dir)
+			return nil, msg.Err("scaffold.exist", existing, dir)
 		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -29,7 +31,7 @@ func Write(dir string, force bool) ([]string, error) {
 	}
 	var written []string
 	for _, name := range templates.Files {
-		body, err := templates.FS.ReadFile(name + ".dist")
+		body, err := fs.ReadFile(templates.For(l), name+".dist")
 		if err != nil {
 			return written, err
 		}

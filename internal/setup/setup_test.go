@@ -2,6 +2,8 @@ package setup
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,8 +62,20 @@ func TestSetupAsks(t *testing.T) {
 
 func TestSetupNoTerminal(t *testing.T) {
 	out, saved, err := run(t, Options{}, "")
-	if err != nil || saved != "" || !strings.Contains(out, "--lang") {
+	if !errors.Is(err, ErrNoTerminal) || saved != "" || !strings.Contains(out, "--lang") {
 		t.Errorf("err %v, file %q, out %q", err, saved, out)
+	}
+}
+
+// The guidance of a failed setup is an error text, so it goes to Err and stdout stays clean.
+func TestSetupNoTerminalGuidanceGoesToErr(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "dbanondump", "config.toml")
+	var out, errOut bytes.Buffer
+	err := Run(Options{Out: &out, Err: &errOut, Getenv: func(k string) string {
+		return map[string]string{"DBANONDUMP_USER_CONFIG": path}[k]
+	}})
+	if !errors.Is(err, ErrNoTerminal) || out.Len() != 0 || !strings.Contains(errOut.String(), "--lang") {
+		t.Errorf("err %v, out %q, err output %q", err, out.String(), errOut.String())
 	}
 }
 
@@ -79,5 +93,38 @@ func TestSetupNoAnswerWritesNothing(t *testing.T) {
 		if in == "" && (err == nil || saved != "") {
 			t.Errorf("empty input: err %v, file %q", err, saved)
 		}
+	}
+}
+
+func TestSetupNoTerminalIsAnError(t *testing.T) {
+	_, _, err := run(t, Options{}, "")
+	if !errors.Is(err, ErrNoTerminal) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestSetupUnwritableFileIsAWriteError(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(blocker, "dbanondump", "config.toml") // its parent is a file, so it cannot be created
+	err := Run(Options{Lang: "es", Out: io.Discard, Getenv: func(k string) string {
+		if k == "DBANONDUMP_USER_CONFIG" {
+			return path
+		}
+		return ""
+	}})
+	var we *WriteError
+	if !errors.As(err, &we) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestBadLanguageIsNotAWriteError(t *testing.T) {
+	_, _, err := run(t, Options{Lang: "fr"}, "")
+	var we *WriteError
+	if err == nil || errors.As(err, &we) || errors.Is(err, ErrNoTerminal) {
+		t.Errorf("err = %v", err)
 	}
 }

@@ -98,7 +98,7 @@ internal/scaffold/   `init`: escribe los archivos de partida
 internal/runlog/     un archivo de log por ejecución, con errores y tiempos
 internal/suggest/    `check --suggest`: escribe columns.suggested.yaml (todo comentado)
 internal/envfile/    carga las capas .env, .env.local, .env.<APP_ENV> al entorno del proceso
-templates/           las plantillas *.dist y .env.dist (embebidas en el binario)
+templates/           las plantillas *.dist, en en/ y es/ (embebidas en el binario)
 internal/pattern/    "texto {expr}" -> SQL
 internal/engine/     interfaz Dialect + MySQL, MariaDB y PostgreSQL
 internal/plan/       arma el UPDATE, el check y la auditoría por tabla

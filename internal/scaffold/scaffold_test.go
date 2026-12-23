@@ -6,13 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"go.letkode.cl/cli-kit/i18n"
+
 	"go.letkode.cl/dbanondump/internal/config"
 	"go.letkode.cl/dbanondump/internal/engine"
 )
 
 func TestWriteCreatesTheFilesAndTheyAreValid(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new", "folder") // does not exist yet
-	written, err := Write(dir, false)
+	written, err := Write(dir, false, i18n.En)
 	if err != nil || len(written) != 4 {
 		t.Fatalf("Write: %v %v", written, err)
 	}
@@ -48,7 +50,7 @@ func TestWriteDoesNotOverwriteWithoutForce(t *testing.T) {
 	if err := os.WriteFile(mine, []byte("mine: 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Write(dir, false); err == nil || !strings.Contains(err.Error(), "columns.yaml") {
+	if _, err := Write(dir, false, i18n.En); err == nil || !strings.Contains(err.Error(), "columns.yaml") {
 		t.Fatalf("expected a refusal naming columns.yaml, got %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
@@ -57,10 +59,48 @@ func TestWriteDoesNotOverwriteWithoutForce(t *testing.T) {
 	if b, _ := os.ReadFile(mine); string(b) != "mine: 1\n" {
 		t.Error("the existing file was modified")
 	}
-	if _, err := Write(dir, true); err != nil {
+	if _, err := Write(dir, true, i18n.En); err != nil {
 		t.Fatalf("--force must overwrite: %v", err)
 	}
 	if b, _ := os.ReadFile(mine); strings.Contains(string(b), "mine: 1") {
 		t.Error("--force did not overwrite the file")
+	}
+}
+
+func TestEveryLanguageWritesFilesThatLoadAndValidate(t *testing.T) {
+	for _, l := range []i18n.Lang{i18n.En, i18n.Es} {
+		dir := t.TempDir()
+		if _, err := Write(dir, false, l); err != nil {
+			t.Fatalf("%s: %v", l, err)
+		}
+		c, err := config.Load(filepath.Join(dir, "config.yaml"))
+		if err != nil {
+			t.Fatalf("%s: %v", l, err)
+		}
+		if errs := c.Validate(); len(errs) != 0 {
+			t.Errorf("%s: the templates do not validate: %v", l, errs)
+		}
+		if c.Audit == nil || strings.Join(c.Audit.Names, "|") != strings.Join(config.DefaultAuditNames, "|") {
+			t.Errorf("%s: the audit names differ from the built-in ones", l)
+		}
+		if len(c.Rules) == 0 || len(c.Funcs) == 0 {
+			t.Errorf("%s: no example columns or functions", l)
+		}
+	}
+}
+
+func TestSpanishTemplatesAreInSpanish(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Write(dir, false, i18n.Es); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{
+		"config.yaml": "ajustes principales", "columns.yaml": "SOLO las columnas a anonimizar",
+		"functions.yaml": "funciones SQL auxiliares", ".env": "secretos de dbanondump",
+	} {
+		b, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || !strings.Contains(string(b), want) {
+			t.Errorf("%s lacks %q (%v)", file, want, err)
+		}
 	}
 }
