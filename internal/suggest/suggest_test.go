@@ -6,8 +6,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/plan"
+	"dbanondump/internal/engine"
+	"dbanondump/internal/plan"
 )
 
 var sample = []plan.AuditCol{

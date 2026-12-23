@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/runlog"
-	"github.com/letkode/db-anon-dump/internal/tempdb"
+	"dbanondump/internal/engine"
+	"dbanondump/internal/runlog"
+	"dbanondump/internal/tempdb"
 )
 
 // every is the heartbeat: how often a long step says it is still working.

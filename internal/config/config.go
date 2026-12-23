@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/pattern"
+	"dbanondump/internal/engine"
+	"dbanondump/internal/pattern"
 
 	"gopkg.in/yaml.v3"
 )

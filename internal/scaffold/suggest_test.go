@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/letkode/db-anon-dump/internal/config"
+	"dbanondump/internal/config"
 )
 
 // The section must be visible in a new project, and empty: an example rule would be applied for real.

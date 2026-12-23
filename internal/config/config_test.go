@@ -1,7 +1,7 @@
 package config
 
 import (
-	"github.com/letkode/db-anon-dump/internal/engine"
+	"dbanondump/internal/engine"
 	"os"
 	"path/filepath"
 	"strings"

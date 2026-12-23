@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/db-anon-dump/internal/config"
+	"dbanondump/internal/config"
 )
 
 var more = []Entry{

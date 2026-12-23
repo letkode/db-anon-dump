@@ -17,13 +17,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/envfile"
-	"github.com/letkode/db-anon-dump/internal/plan"
-	"github.com/letkode/db-anon-dump/internal/runlog"
-	"github.com/letkode/db-anon-dump/internal/suggest"
-	"github.com/letkode/db-anon-dump/internal/tempdb"
+	"dbanondump/internal/config"
+	"dbanondump/internal/engine"
+	"dbanondump/internal/envfile"
+	"dbanondump/internal/plan"
+	"dbanondump/internal/runlog"
+	"dbanondump/internal/suggest"
+	"dbanondump/internal/tempdb"
 )
 
 // Exit codes.

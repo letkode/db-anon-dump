@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/suggest"
+	"dbanondump/internal/config"
+	"dbanondump/internal/suggest"
 )
 
 // writeColumns merges the entries into columns.yaml. check validates the resulting rules; the previous file

@@ -11,7 +11,7 @@ import (
 	"go.letkode.cl/cli-kit/i18n"
 	"go.letkode.cl/cli-kit/userconfig"
 
-	"github.com/letkode/db-anon-dump/internal/msg"
+	"dbanondump/internal/msg"
 )
 
 // Options of Run.

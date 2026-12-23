@@ -1,4 +1,4 @@
-module github.com/letkode/db-anon-dump
+module dbanondump
 
 go 1.27.5
 

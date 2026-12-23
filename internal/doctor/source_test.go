@@ -9,7 +9,7 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"github.com/letkode/db-anon-dump/internal/config"
+	"dbanondump/internal/config"
 )
 
 func TestMysqlPrivilege(t *testing.T) {

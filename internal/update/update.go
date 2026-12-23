@@ -14,7 +14,7 @@ import (
 
 	kit "go.letkode.cl/cli-kit/update"
 
-	"github.com/letkode/db-anon-dump/internal/msg"
+	"dbanondump/internal/msg"
 )
 
 const (

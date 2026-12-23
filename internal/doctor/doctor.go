@@ -10,8 +10,8 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"github.com/letkode/db-anon-dump/internal/envfile"
-	"github.com/letkode/db-anon-dump/internal/msg"
+	"dbanondump/internal/envfile"
+	"dbanondump/internal/msg"
 )
 
 // Deps are the things the checks need from the outside, so tests can replace them.

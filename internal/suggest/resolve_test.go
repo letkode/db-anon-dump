@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
-	"github.com/letkode/db-anon-dump/internal/plan"
+	"dbanondump/internal/config"
+	"dbanondump/internal/engine"
+	"dbanondump/internal/plan"
 )
 
 func col(name string, unique bool) engine.Column {

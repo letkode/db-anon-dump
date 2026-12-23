@@ -11,9 +11,9 @@ import (
 
 	"go.letkode.cl/cli-kit/i18n"
 
-	"github.com/letkode/db-anon-dump/internal/doctor"
-	"github.com/letkode/db-anon-dump/internal/msg"
-	"github.com/letkode/db-anon-dump/internal/pipeline"
+	"dbanondump/internal/doctor"
+	"dbanondump/internal/msg"
+	"dbanondump/internal/pipeline"
 )
 
 func healthyDeps() doctor.Deps {

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/suggest"
+	"dbanondump/internal/config"
+	"dbanondump/internal/suggest"
 )
 
 func TestWriteColumnsNeverOverwritesABackup(t *testing.T) {

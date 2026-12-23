@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/letkode/db-anon-dump/templates"
+	"dbanondump/templates"
 )
 
 // Write creates config.yaml, columns.yaml, functions.yaml and .env in dir (created if needed) from the embedded

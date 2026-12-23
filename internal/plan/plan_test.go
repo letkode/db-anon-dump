@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/db-anon-dump/internal/config"
-	"github.com/letkode/db-anon-dump/internal/engine"
+	"dbanondump/internal/config"
+	"dbanondump/internal/engine"
 )
 
 func meta() map[string][]engine.Column {
