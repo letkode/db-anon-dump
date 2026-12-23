@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func TestDoctorSpanish(t *testing.T) {
 
 func TestUsageMentionsNewCommands(t *testing.T) {
 	for _, want := range []string{"dbanondump setup", "dbanondump update", "dbanondump doctor", "--offline", "--json", "--lang", "8 update failed", "--check", "--force"} {
-		if !strings.Contains(usage, want) {
+		if !strings.Contains(usage(), want) {
 			t.Errorf("usage lacks %q", want)
 		}
 	}
@@ -104,5 +105,80 @@ func TestSetupExitCodes(t *testing.T) {
 		if got := setupExit(tt.err); got != tt.want {
 			t.Errorf("%s: %d, want %d", name, got, tt.want)
 		}
+	}
+}
+
+// capture runs f and returns what it wrote to stdout and stderr.
+func capture(t *testing.T, f func()) (stdout, stderr string) {
+	t.Helper()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	ro, wo, _ := os.Pipe()
+	re, we, _ := os.Pipe()
+	os.Stdout, os.Stderr = wo, we
+	f()
+	wo.Close()
+	we.Close()
+	os.Stdout, os.Stderr = oldOut, oldErr
+	var bo, be bytes.Buffer
+	bo.ReadFrom(ro)
+	be.ReadFrom(re)
+	return bo.String(), be.String()
+}
+
+func inSpanish(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() { msg.Init(i18n.En) })
+	t.Setenv("DBANONDUMP_LANG", "es")
+	t.Setenv("DBANONDUMP_USER_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
+}
+
+func TestUsageInSpanishKeepsEveryFlag(t *testing.T) {
+	t.Cleanup(func() { msg.Init(i18n.En) })
+	msg.Init(i18n.En)
+	english := usage()
+	msg.Init(i18n.Es)
+	spanish := usage()
+	if !strings.Contains(spanish, "Uso:") || strings.Contains(spanish, "Usage:") {
+		t.Errorf("not Spanish:\n%s", spanish)
+	}
+	for _, token := range regexp.MustCompile(`--[a-z-]+|dbanondump (?:init|run|check|validate|doctor|update|setup|version)`).FindAllString(english, -1) {
+		if !strings.Contains(spanish, token) {
+			t.Errorf("the Spanish usage lacks %q", token)
+		}
+	}
+}
+
+func TestUnknownCommandInSpanish(t *testing.T) {
+	inSpanish(t)
+	var code int
+	_, stderr := capture(t, func() { code = run([]string{"nope"}) })
+	if code != pipeline.ExitUsage || !strings.Contains(stderr, "comando desconocido") || strings.Contains(stderr, "unknown command") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
+
+func TestNoArgumentsPrintsTheSpanishUsage(t *testing.T) {
+	inSpanish(t)
+	_, stderr := capture(t, func() { run(nil) })
+	if !strings.Contains(stderr, "Uso:") {
+		t.Errorf("stderr %q", stderr)
+	}
+}
+
+func TestInitNextStepsInSpanish(t *testing.T) {
+	inSpanish(t)
+	_, stderr := capture(t, func() { run([]string{"init", t.TempDir()}) })
+	if !strings.Contains(stderr, "siguiente:") || !strings.Contains(stderr, "creado") || strings.Contains(stderr, "created") {
+		t.Errorf("stderr %q", stderr)
+	}
+}
+
+func TestUnreadablePersonalConfigWarningUsesTheResolvedLanguage(t *testing.T) {
+	t.Cleanup(func() { msg.Init(i18n.En) })
+	t.Setenv("DBANONDUMP_LANG", "es")
+	t.Setenv("DBANONDUMP_USER_CONFIG", t.TempDir()) // a folder cannot be read as a file
+	_, stderr := capture(t, func() { run([]string{"version"}) })
+	if !strings.Contains(stderr, "aviso:") || strings.Contains(stderr, "warning:") {
+		t.Errorf("stderr %q", stderr)
 	}
 }

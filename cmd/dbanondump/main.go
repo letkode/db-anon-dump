@@ -32,85 +32,31 @@ import (
 
 var version = "dev" // set at build time: -ldflags "-X main.version=..."
 
-const usage = `dbanondump - extract tables into a throwaway database, anonymise them, write a dev dump
-
-Usage:
-  dbanondump init     [dir]     write starter config.yaml, columns.yaml, functions.yaml and .env (default: .)
-  dbanondump run      [flags]   extract, anonymise and write the dump
-  dbanondump check    [flags]   validate against the real structure and list personal-looking columns
-                                without a pattern (loads no data, writes nothing)
-  dbanondump validate [flags]   offline lint of the config file (no Docker, no database)
-  dbanondump doctor   [flags]   check Docker, the project files and the source, and explain how to fix each
-                                problem (changes nothing; reads the source read only)
-  dbanondump update   [flags]   install the latest signed release
-  dbanondump setup    [flags]   choose your language (saved in your personal config.toml)
-  dbanondump version
-
-doctor flags:
-  -c, --config FILE     config.yaml (default ./config.yaml)
-      --offline         skip everything that touches the source database
-      --json            write the findings as JSON
-
-update flags:
-      --check           only say whether there is a newer version
-      --force           install the latest release even if it is not newer (needed for development builds)
-
-setup flags:
-      --lang en|es      save this language without asking
-
-init flags:
-      --force           overwrite the files if they already exist
-
-Common flags:
-  -c, --config FILE     config.yaml (default ./config.yaml); it points to columns.yaml and functions.yaml
-
-run / check flags:
-  -t, --tables LIST     comma-separated table specs, overrides tables.include ('!name' excludes)
-  -x, --exclude LIST    comma-separated tables/globs to exclude (added to the config)
-      --from-dump FILE  import this dump (.sql / .sql.gz) instead of reading the source
-      --schema-only LIST comma-separated table specs dumped with their structure only (no rows); added to
-                        tables.schema_only. '*' = every table: a structure-only dump (quote it: '*')
-      --strict          exit 3 if a personal-looking column has no pattern
-      --log-dir DIR     folder for the run log (default: logs/ next to config.yaml, see logs: in config.yaml)
-      --no-log          do not write a run log
-      --verbose         extra detail (container, tables, timings)
-
-check flags:
-      --suggest         write columns.suggested.yaml: every flagged column with a commented-out suggestion
-      --write           with --suggest: add to columns.yaml the suggestions that anonymise and your
-                        suggest: rules; the rest stays commented out (keeps a columns.yaml.bak)
-
-run flags:
-      --allow-empty     allow a columns.yaml with no rule (the dump then keeps the real data)
-  -o, --output FILE     output dump; '.gz' compresses it; {date} / {datetime} are expanded
-                        (default: output in config.yaml)
-      --parallel N      tables anonymised at the same time (default min(4, CPUs))
-      --keep-container  keep the temporary container (it holds REAL data until you remove it)
-
-Exit codes: 0 ok | 2 usage | 3 config / pre-flight problem, --strict, or setup cannot write | 5 anonymisation failed
-            6 a check failed (check, doctor) | 7 extraction or import failed | 8 update failed
-`
+func usage() string { return msg.T("usage") }
 
 func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-func logf(format string, a ...any) { fmt.Fprintf(os.Stderr, "[dbanondump] "+format+"\n", a...) }
+// logf writes the message of key (see internal/msg) to stderr; logLine writes a text that is already translated.
+func logf(key string, a ...any) { logLine(msg.T(key, a...)) }
+
+func logLine(text string) { fmt.Fprintf(os.Stderr, "[dbanondump] %s\n", text) }
 
 func run(args []string) int {
+	lang, err := msg.Resolve(os.Getenv)
+	msg.Init(lang)
+	if err != nil {
+		logf("main.userconfig_unreadable", err) // after Init, so it is in the language that was resolved
+	}
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, usage())
 		return pipeline.ExitUsage
 	}
 	cmd, rest := args[0], args[1:]
-	lang, err := msg.Resolve(os.Getenv)
-	if err != nil {
-		logf("warning: cannot read your personal config.toml: %v", err)
-	}
-	msg.Init(lang)
 	switch cmd {
 	case "-h", "--help", "help":
-		fmt.Print(usage)
+		fmt.Print(usage())
 		return 0
 	case "version", "--version":
 		fmt.Println("dbanondump", version)
@@ -125,13 +71,13 @@ func run(args []string) int {
 		return runDoctor(rest, os.Stdout, doctor.DefaultDeps())
 	case "run", "check", "validate":
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
+		fmt.Fprintf(os.Stderr, "%s\n\n%s", msg.T("main.unknown_command", cmd), usage())
 		return pipeline.ExitUsage
 	}
 
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	var (
 		cfgPath, tables, exclude, fromDump, output, logDir    string
 		schemaOnly                                            string
@@ -176,24 +122,24 @@ func run(args []string) int {
 	}
 
 	if writeCols && !suggestCols {
-		logf("ERROR: --write needs --suggest")
+		logf("main.write_needs_suggest")
 		return pipeline.ExitUsage
 	}
 
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		logf("ERROR: %v", err)
+		logf("main.error", err)
 		return pipeline.ExitUsage
 	}
 	if cmd == "validate" {
 		if err := pipeline.Validate(cfg); err != nil {
-			logf("ERROR: %v", err)
+			logf("main.error", err)
 			return exitCode(err)
 		}
 		for _, w := range cfg.Warnings() {
-			logf("WARNING: %s", w)
+			logf("main.warning", w)
 		}
-		logf("%s is valid (engine: %s, %d table(s) with patterns, %d function(s))", cfgPath, cfg.Engine, len(cfg.Rules), len(cfg.Funcs))
+		logf("main.valid", cfgPath, cfg.Engine, len(cfg.Rules), len(cfg.Funcs))
 		return 0
 	}
 
@@ -214,13 +160,17 @@ func run(args []string) int {
 		var err error
 		rl, err = runlog.Open(dir, cmd, time.Now(), "dbanondump "+version+" "+cmd+" "+strings.Join(rest, " "))
 		if err != nil {
-			logf("warning: cannot write the run log in %s: %v (continuing without it)", dir, err)
+			logf("main.runlog_open", dir, err)
 		} else {
 			rl.SetSecrets(func() []string { return []string{os.Getenv(cfg.Source.PasswordEnv)} })
 			if err := runlog.Prune(dir, cfg.Logs.Keep); err != nil {
-				logf("warning: cannot prune old logs in %s: %v", dir, err)
+				logf("main.runlog_prune", dir, err)
 			}
-			lg = func(format string, a ...any) { logf(format, a...); rl.Logf(format, a...) }
+			lg = func(format string, a ...any) {
+				line := fmt.Sprintf(format, a...)
+				logLine(line)
+				rl.Logf("%s", line)
+			}
 		}
 	}
 
@@ -237,7 +187,7 @@ func run(args []string) int {
 	}
 	rl.Close(code, runErr)
 	if rl != nil {
-		logf("log: %s", rl.Path())
+		logf("main.log_path", rl.Path())
 	}
 	return code
 }
@@ -268,7 +218,7 @@ func runDoctor(args []string, out io.Writer, deps doctor.Deps) int {
 		err = report.WriteText(out, kitdoctor.LabelsFor(msg.Lang()))
 	}
 	if err != nil {
-		logf("ERROR: %v", err)
+		logf("main.error", err)
 		return pipeline.ExitUsage
 	}
 	if report.Errors() > 0 {
@@ -296,7 +246,7 @@ func runUpdate(args []string) int {
 		Client: update.DefaultClient(os.Getenv), Executable: os.Executable, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 	})
 	if err != nil {
-		logf("ERROR: %v", err)
+		logf("main.error", err)
 		return pipeline.ExitUpdate
 	}
 	return 0
@@ -315,7 +265,7 @@ func runSetup(args []string) int {
 	}
 	err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Getenv: os.Getenv})
 	if err != nil && !errors.Is(err, setup.ErrNoTerminal) { // that one already printed what to do
-		logf("ERROR: %v", err)
+		logf("main.error", err)
 	}
 	return setupExit(err)
 }
@@ -341,7 +291,7 @@ func runInit(args []string) int {
 		case a == "--force" || a == "-f":
 			force = true
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "unknown flag %q for init\n\n%s", a, usage)
+			fmt.Fprintf(os.Stderr, "%s\n\n%s", msg.T("main.unknown_flag", a), usage())
 			return pipeline.ExitUsage
 		default:
 			dir = a
@@ -349,16 +299,16 @@ func runInit(args []string) int {
 	}
 	written, err := scaffold.Write(dir, force)
 	if err != nil {
-		logf("ERROR: %v", err)
+		logf("main.error", err)
 		return pipeline.ExitUsage
 	}
 	for _, w := range written {
-		logf("created %s", w)
+		logf("main.created", w)
 	}
-	logf("next: edit them, put the password in .env (DBANONDUMP_SOURCE_PASSWORD), then run:")
-	logf("  dbanondump validate -c %s", filepath.Join(dir, "config.yaml"))
-	logf("  dbanondump check    -c %s", filepath.Join(dir, "config.yaml"))
-	logf("  dbanondump run      -c %s", filepath.Join(dir, "config.yaml"))
+	logf("main.next")
+	logf("main.next_validate", filepath.Join(dir, "config.yaml"))
+	logf("main.next_check", filepath.Join(dir, "config.yaml"))
+	logf("main.next_run", filepath.Join(dir, "config.yaml"))
 	return 0
 }
 
