@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"dbanondump/internal/engine"
-	"dbanondump/internal/pattern"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/pattern"
 
 	"gopkg.in/yaml.v3"
 )

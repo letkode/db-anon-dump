@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"dbanondump/internal/engine"
-	"dbanondump/internal/runlog"
-	"dbanondump/internal/tempdb"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/runlog"
+	"go.letkode.cl/dbanondump/internal/tempdb"
 )
 
 // every is the heartbeat: how often a long step says it is still working.

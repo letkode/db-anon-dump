@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
 )
 
 func TestWriteCreatesTheFilesAndTheyAreValid(t *testing.T) {

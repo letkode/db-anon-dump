@@ -9,11 +9,11 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/engine"
-	"dbanondump/internal/msg"
-	"dbanondump/internal/pipeline"
-	"dbanondump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/msg"
+	"go.letkode.cl/dbanondump/internal/pipeline"
+	"go.letkode.cl/dbanondump/internal/plan"
 )
 
 // mysqlPrivilege reports whether the grants of the account include RELOAD or FLUSH_TABLES, or everything,

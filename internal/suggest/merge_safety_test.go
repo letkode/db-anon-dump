@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/config"
 )
 
 var more = []Entry{

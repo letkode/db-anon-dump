@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/engine"
 )
 
 // Container is a running temporary database.

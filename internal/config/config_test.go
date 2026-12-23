@@ -1,7 +1,7 @@
 package config
 
 import (
-	"dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/engine"
 	"os"
 	"path/filepath"
 	"strings"

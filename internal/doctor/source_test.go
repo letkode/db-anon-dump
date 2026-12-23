@@ -9,7 +9,7 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/config"
 )
 
 func TestMysqlPrivilege(t *testing.T) {

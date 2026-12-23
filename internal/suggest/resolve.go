@@ -4,10 +4,10 @@ import (
 	"sort"
 	"strings"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/engine"
-	"dbanondump/internal/pattern"
-	"dbanondump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/pattern"
+	"go.letkode.cl/dbanondump/internal/plan"
 )
 
 // Entry is what --suggest proposes for one column. Only Active entries are written as real rules.

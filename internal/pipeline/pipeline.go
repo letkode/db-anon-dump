@@ -17,13 +17,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/engine"
-	"dbanondump/internal/envfile"
-	"dbanondump/internal/plan"
-	"dbanondump/internal/runlog"
-	"dbanondump/internal/suggest"
-	"dbanondump/internal/tempdb"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/engine"
+	"go.letkode.cl/dbanondump/internal/envfile"
+	"go.letkode.cl/dbanondump/internal/plan"
+	"go.letkode.cl/dbanondump/internal/runlog"
+	"go.letkode.cl/dbanondump/internal/suggest"
+	"go.letkode.cl/dbanondump/internal/tempdb"
 )
 
 // Exit codes.

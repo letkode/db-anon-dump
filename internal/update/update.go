@@ -14,7 +14,7 @@ import (
 
 	kit "go.letkode.cl/cli-kit/update"
 
-	"dbanondump/internal/msg"
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 const (

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/suggest"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/suggest"
 )
 
 func TestWriteColumnsNeverOverwritesABackup(t *testing.T) {

@@ -1,4 +1,4 @@
-module dbanondump
+module go.letkode.cl/dbanondump
 
 go 1.27.5
 

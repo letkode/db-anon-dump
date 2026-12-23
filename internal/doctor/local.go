@@ -11,8 +11,8 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"dbanondump/internal/config"
-	"dbanondump/internal/msg"
+	"go.letkode.cl/dbanondump/internal/config"
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 // Free space of the folder where Docker keeps its data.

@@ -10,7 +10,7 @@ import (
 
 	kit "go.letkode.cl/cli-kit/doctor"
 
-	"dbanondump/internal/msg"
+	"go.letkode.cl/dbanondump/internal/msg"
 )
 
 func warnings(r *kit.Report) int {
