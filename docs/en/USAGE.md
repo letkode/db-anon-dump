@@ -101,10 +101,9 @@ dbanondump version                              # dbanondump <version>
 On macOS, if the system blocks the binary: `xattr -d com.apple.quarantine dbanondump-darwin-arm64`.
 
 **What is tested in each binary.** `linux-amd64` and `linux-arm64` come from the same code and CI runs them end to
-end (MySQL, MariaDB and PostgreSQL, restoring the dump). `darwin-arm64` is only tested on a macOS runner, which has
-no Docker: it is built and passes the unit tests, and the binary starts (`version`) and validates a freshly
-generated project (`init` + `validate`). **It has not been run against a database on macOS**: if you use it there,
-start with a small `check`. A binary for another architecture fails at once with `Exec format error`. The image of
+end (MySQL, MariaDB and PostgreSQL, restoring the dump). `darwin-arm64` is only built: the CI no longer runs it
+(macOS runners have no Docker and are often not assigned). **It has not been tested on macOS**: if you use it there,
+start with `validate` and a small `check`. A binary for another architecture fails at once with `Exec format error`. The image of
 the temporary container (`temp.image`) must exist for your architecture: the official MySQL 8.x, MariaDB and
 PostgreSQL images have it for arm64 and amd64, but old versions (for example MySQL 5.7) have no arm64 image.
 

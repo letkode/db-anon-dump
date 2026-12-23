@@ -42,8 +42,8 @@ reemplazar el binario); `dbanondump update --check` solo avisa si hay una nueva.
 traen el comando: instala la 0.5.0 a mano una vez.
 
 Los binarios `linux-amd64` y `linux-arm64` se prueban de punta a punta en el CI (MySQL, MariaDB y PostgreSQL).
-`darwin-arm64` solo se compila, arranca y valida un proyecto en un runner de macOS (sin Docker, así que no corre
-contra una base de datos): **no está probado de punta a punta en macOS**.
+`darwin-arm64` solo se compila: el CI ya no lo ejecuta (los runners de macOS no tienen Docker y a menudo no se
+asignan), así que **no está probado en macOS**.
 
 ```bash
 dbanondump init dump/                              # config.yaml, columns.yaml, functions.yaml y .env de ejemplo
