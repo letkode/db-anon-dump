@@ -7,6 +7,8 @@ var esCmd = map[string]string{
 	"setup.ask":                           "Idioma [en/es] (por defecto %s): ",
 	"setup.invalid":                       "%q no es un idioma admitido. Use en o es.",
 	"setup.gave_up":                       "no se eligió ningún idioma, no se cambió nada",
+	"config.usage":                        "uso: dbanondump config set ui.language en|es",
+	"config.only_language":                "solo se puede cambiar ui.language, no %q",
 	"setup.next":                          "Siguiente: dbanondump init",
 	"update.failed":                       "no se pudo actualizar: %s (puede descargar el programa desde %s)",
 	"update.unsupported":                  "no hay un archivo de la versión para %s",

@@ -307,6 +307,7 @@ El archivo es opcional: si tus patrones no llaman funciones propias, déjalo vac
 | `doctor` | Revisa Docker, los archivos del proyecto y el origen (solo lectura) y explica cómo arreglar cada problema. |
 | `update` | Instala la última versión firmada. |
 | `setup` | Elige el idioma (inglés o español) y lo guarda en tu `config.toml` personal. |
+| `config set ui.language en\|es` | Guarda el idioma sin preguntar (igual que `setup --lang`). |
 | `version` | Muestra la versión. |
 
 **Opciones comunes**
@@ -381,6 +382,15 @@ language = "es"
 
 Sin terminal y sin `--lang`, `setup` no espera nada: dice qué falta por el error estándar y sale con código 2. Si no
 puede escribir el archivo, sale con 3. El resto de tu `config.toml` se conserva.
+
+Para cambiar después el idioma guardado, sin ninguna pregunta:
+
+```bash
+dbanondump config set ui.language es    # o en
+```
+
+Hace lo mismo que `setup --lang`. `ui.language` es la única clave que se puede cambiar; cualquier otra clave, o un
+idioma que no sea `en` o `es`, sale con código 2 y no cambia nada.
 
 ### `doctor`: qué falla y cómo arreglarlo
 

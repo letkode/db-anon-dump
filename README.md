@@ -101,7 +101,7 @@ tag without the `v` prefix is pushed (for example `0.1.0`) (`git tag 0.1.0 && gi
 image is published: the program needs to talk to Docker to start the temporary database, so the binaries are enough.
 
 ```
-cmd/dbanondump/      CLI (run, check, validate, init, doctor, update, setup)
+cmd/dbanondump/      CLI (run, check, validate, init, doctor, update, setup, config)
 internal/config/     loads and validates the 3 YAML files
 internal/msg/        the texts, in English and Spanish
 internal/setup/      `setup`: saves the language in the personal config.toml

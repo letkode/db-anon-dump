@@ -100,7 +100,7 @@ compila los binarios y los publica con sus sumas SHA256 al subir un tag de versi
 Docker para levantar la base temporal, así que los binarios bastan.
 
 ```
-cmd/dbanondump/      CLI (run, check, validate, init, doctor, update, setup)
+cmd/dbanondump/      CLI (run, check, validate, init, doctor, update, setup, config)
 internal/config/     carga y valida los 3 YAML
 internal/msg/        los textos en inglés y español
 internal/setup/      `setup`: guarda el idioma en el config.toml personal

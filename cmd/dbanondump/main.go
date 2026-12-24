@@ -75,6 +75,8 @@ func run(args []string) int {
 		return runInit(rest)
 	case "setup":
 		return runSetup(rest)
+	case "config":
+		return runConfig(rest)
 	case "update":
 		return runUpdate(rest)
 	case "doctor":
@@ -273,6 +275,24 @@ func runSetup(args []string) int {
 	}
 	err := setup.Run(setup.Options{Lang: *lang, Terminal: term.IsTerminal(int(os.Stdin.Fd())), In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv})
 	if err != nil && !errors.Is(err, setup.ErrNoTerminal) { // that one already printed what to do
+		logf("main.error", err)
+	}
+	return setupExit(err)
+}
+
+// runConfig changes one setting of the personal config.toml. Usage: dbanondump config set ui.language en|es
+// Only ui.language exists; it saves the same way as setup --lang.
+func runConfig(args []string) int {
+	if len(args) != 3 || args[0] != "set" {
+		logf("config.usage")
+		return pipeline.ExitUsage
+	}
+	if args[1] != "ui.language" {
+		logf("config.only_language", args[1])
+		return pipeline.ExitUsage
+	}
+	err := setup.Run(setup.Options{Lang: args[2], Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv})
+	if err != nil {
 		logf("main.error", err)
 	}
 	return setupExit(err)

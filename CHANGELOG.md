@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `dbanondump config set ui.language en|es`: saves the language without asking, like `setup --lang`. It is the only
+  key that can be set; any other key exits with code 2.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
