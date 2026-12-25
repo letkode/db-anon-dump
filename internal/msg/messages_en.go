@@ -7,6 +7,8 @@ var enCmd = map[string]string{
 	"setup.ask":                           "Language [en/es] (default %s): ",
 	"setup.invalid":                       "%q is not a supported language. Use en or es.",
 	"setup.gave_up":                       "no language chosen, nothing was changed",
+	"config.usage":                        "usage: dbanondump config set ui.language en|es",
+	"config.only_language":                "only ui.language can be set, not %q",
 	"setup.next":                          "Next: dbanondump init",
 	"update.failed":                       "could not update: %s (you can download the program from %s)",
 	"update.unsupported":                  "there is no release file for %s",

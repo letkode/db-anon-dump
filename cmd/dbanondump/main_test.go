@@ -142,7 +142,7 @@ func TestUsageInSpanishKeepsEveryFlag(t *testing.T) {
 	if !strings.Contains(spanish, "Uso:") || strings.Contains(spanish, "Usage:") {
 		t.Errorf("not Spanish:\n%s", spanish)
 	}
-	for _, token := range regexp.MustCompile(`--[a-z-]+|dbanondump (?:init|run|check|validate|doctor|update|setup|version)`).FindAllString(english, -1) {
+	for _, token := range regexp.MustCompile(`--[a-z-]+|dbanondump (?:init|run|check|validate|doctor|update|setup|config|version)`).FindAllString(english, -1) {
 		if !strings.Contains(spanish, token) {
 			t.Errorf("the Spanish usage lacks %q", token)
 		}
@@ -212,5 +212,50 @@ func TestEnglishUsageEndsWithOneNewline(t *testing.T) {
 	msg.Init(i18n.En)
 	if u := usage(); !strings.HasSuffix(u, "8 update failed\n") {
 		t.Errorf("usage ends with %q", u[len(u)-30:])
+	}
+}
+
+func TestConfigSetLanguageSavesIt(t *testing.T) {
+	t.Cleanup(func() { msg.Init(i18n.En) })
+	path := filepath.Join(t.TempDir(), "config.toml")
+	t.Setenv("DBANONDUMP_LANG", "")
+	t.Setenv("DBANONDUMP_USER_CONFIG", path)
+	var code int
+	stdout, _ := capture(t, func() { code = run([]string{"config", "set", "ui.language", "es"}) })
+	data, _ := os.ReadFile(path)
+	if code != 0 || !strings.Contains(string(data), `language = "es"`) || !strings.Contains(stdout, "es") {
+		t.Errorf("exit %d, file %q, stdout %q", code, data, stdout)
+	}
+}
+
+func TestConfigSetRejectsWhatItCannotSet(t *testing.T) {
+	for name, args := range map[string][]string{
+		"other key":        {"config", "set", "ui.theme", "es"},
+		"unsupported lang": {"config", "set", "ui.language", "fr"},
+		"no value":         {"config", "set", "ui.language"},
+		"no key":           {"config", "set"},
+		"no subcommand":    {"config"},
+		"unknown action":   {"config", "get", "ui.language"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(func() { msg.Init(i18n.En) })
+			path := filepath.Join(t.TempDir(), "config.toml")
+			t.Setenv("DBANONDUMP_LANG", "")
+			t.Setenv("DBANONDUMP_USER_CONFIG", path)
+			var code int
+			capture(t, func() { code = run(args) })
+			if _, err := os.Stat(path); code != pipeline.ExitUsage || err == nil {
+				t.Errorf("exit %d, file exists: %v", code, err == nil)
+			}
+		})
+	}
+}
+
+func TestConfigSetErrorsInSpanish(t *testing.T) {
+	inSpanish(t)
+	var code int
+	_, stderr := capture(t, func() { code = run([]string{"config", "set", "ui.theme", "es"}) })
+	if code != pipeline.ExitUsage || !strings.Contains(stderr, "ui.language") || strings.Contains(stderr, "only") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
 	}
 }
